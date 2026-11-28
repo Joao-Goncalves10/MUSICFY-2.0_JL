@@ -3749,12 +3749,12 @@ function ReleaseDetailPage() {
                     <div className="track-text-block">
                       <strong>{track.title}</strong>
                       <span className="track-duration-row">
-                        <small>{track.duration}</small>
                         {Boolean(track.explicit) && (
                           <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
                             E
                           </span>
                         )}
+                        <small>{track.duration}</small>
                       </span>
                     </div>
                   </div>
