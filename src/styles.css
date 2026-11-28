@@ -1623,16 +1623,15 @@ select option:checked {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  font-weight: bold;
   margin-top: 3px;
   padding: 11px 17px;
-  /* border: 1px solid rgba(255, 255, 255, 0.48); */
   border-radius: 999px;
   color: #ffffff;
   background: linear-gradient(135deg, #6cff92, #006bff);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
   font-size: 0.86rem;
   font-weight: 800;
-  font: inherit;
   text-decoration: none;
   transition: transform 180ms ease, filter 180ms ease;
 }
@@ -8715,16 +8714,6 @@ textarea {
   background: color-mix(in srgb, var(--release-accent, #2563eb) 20%, var(--glass));
 }
 
-.home-featured-cta {
-  border-color: color-mix(in srgb, var(--release-accent, #2563eb) 58%, #fff);
-  color: #10151a;
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--release-accent, #2563eb) 78%, #fff),
-    var(--release-accent, #8b5cf6)
-  );
-}
-
 .home-featured-arrow:hover {
   border-color: color-mix(in srgb, var(--release-accent, #2563eb) 55%, #fff);
   background: color-mix(in srgb, var(--release-accent, #2563eb) 44%, rgba(10,12,18,0.88));
@@ -11213,6 +11202,203 @@ body {
   .playlist-visibility-toggle { align-items: flex-start; }
 }
 
+.review-extra-actions {
+  display: contents;
+}
+
+.review-extra-actions-menu {
+  display: contents;
+}
+
+.review-options-toggle {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .review-extra-actions {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+
+  .review-options-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--glass-soft);
+    color: var(--text);
+    font-size: 1.3rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  .review-options-toggle:hover,
+  .review-extra-actions.is-open .review-options-toggle {
+    border-color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
+  }
+
+  .review-extra-actions-menu {
+    display: none;
+  }
+
+  .review-extra-actions.is-open .review-extra-actions-menu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 6px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 180px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--panel-background, #fff);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .review-extra-actions.is-open .review-extra-actions-menu .review-owner-actions {
+    display: contents;
+  }
+
+  .review-extra-actions.is-open .review-extra-actions-menu .review-share-link,
+  .review-extra-actions.is-open .review-extra-actions-menu .review-owner-actions > button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-page .profile-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 18px;
+  }
+
+  .profile-page .profile-toolbar .profile-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: none;
+    width: 100%;
+    gap: 8px;
+    max-width: 100%;
+    overflow-x: visible;
+    flex-wrap: wrap;
+    padding-bottom: 0;
+  }
+
+  .profile-page .profile-toolbar .profile-tabs button {
+    flex: none;
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    padding: 0.6rem 0.5rem;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .profile-page .profile-toolbar > .secondary-btn {
+    align-self: stretch;
+    width: 100%;
+    justify-content: center;
+    margin: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile-page .profile-hero {
+    min-height: 190px;
+    border-radius: 22px;
+  }
+
+  .profile-page .profile-hero .profile-copy {
+    padding: 14px;
+  }
+
+  .profile-page .profile-hero .profile-copy img {
+    width: 56px;
+    height: 56px;
+    flex-basis: 56px;
+  }
+
+  .profile-page .profile-hero .profile-copy-content {
+    padding: 12px 14px;
+    border-radius: 18px;
+  }
+
+  .profile-page .profile-hero .profile-copy-content span {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .home-featured-carousel {
+    height: clamp(200px, 52vw, 300px);
+  }
+}
+
+.release-card.glass-panel {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.release-card.glass-panel img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.12 / 1;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.release-card.glass-panel .release-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.release-card.glass-panel .release-meta h3 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  min-height: 2.5em;
+}
+
+.release-card.glass-panel .release-meta p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.release-card.glass-panel .release-meta small {
+  display: block;
+  min-height: 1em;
+}
+
+.card-grid > .lazy-render {
+  display: flex;
+  flex-direction: column;
+}
+
+.card-grid > .lazy-render > .release-card.glass-panel {
+  flex: 1 1 auto;
+}
+
 /* ==========================================================================
    REVIEW MODAL — modern redesign (opaque, responsive, desktop + mobile)
    ========================================================================== */
@@ -11515,4 +11701,160 @@ body {
 @media (max-width: 600px) {
   .auth-extra-actions { margin-bottom: 4px; }
   .playlist-visibility-toggle { align-items: flex-start; }
+}
+@media (max-width: 600px) {
+  .release-view .release-detail {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px;
+    border-radius: 22px;
+    align-items: start;
+  }
+
+  .release-view .release-detail > img {
+    width: min(100%, 280px);
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+    border-radius: 18px;
+  }
+
+  .release-view .release-detail .release-copy-wrap {
+    min-width: 0;
+  }
+
+  .release-view .release-detail h1 {
+    font-size: clamp(1.5rem, 7vw, 2rem);
+    overflow-wrap: anywhere;
+  }
+
+  .release-view .release-detail .release-description {
+    margin-top: 14px;
+  }
+
+  .release-view .release-detail .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .release-view .release-detail .stat-pill {
+    min-width: 0;
+    padding: 10px 10px 9px;
+    border-radius: 14px;
+  }
+
+  .release-view .release-detail .stat-label {
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    margin-bottom: 4px;
+  }
+
+  .release-view .release-detail .stat-pill strong {
+    font-size: 0.92rem;
+    overflow-wrap: anywhere;
+  }
+
+  .release-view .release-detail .action-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .release-view .release-detail .action-row > * {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+    margin: 0;
+  }
+
+  .release-view .track-item {
+    padding: 12px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+
+  .release-view .track-item .track-row-main {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+
+  .release-view .track-item .track-number {
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+  }
+
+  .release-view .track-item .track-main {
+    min-width: 0;
+    gap: 10px;
+  }
+
+  .release-view .track-item .track-text-block {
+    min-width: 0;
+  }
+
+  .release-view .track-item .track-text-block strong {
+    font-size: 0.98rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .release-view .track-item .track-text-block small {
+    font-size: 0.72rem;
+  }
+
+  .release-view .track-item .explicit-tag {
+    margin-left: 8px;
+  }
+
+  .release-view .track-item .track-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    justify-self: stretch;
+    width: 100%;
+    max-width: 100%;
+    margin: 2px 0 0;
+    gap: 8px;
+  }
+
+  .release-view .track-item .track-actions > * {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    margin: 0;
+  }
+
+  .release-view .track-item .track-link-btn,
+  .release-view .track-item .track-compact-btn {
+    min-height: 38px;
+    padding: 0.5rem 0.6rem;
+    font-size: 0.74rem;
+    justify-content: center;
+  }
+
+  .release-view .track-item .track-like-btn {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+  }
+}
+
+.track-duration-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.release-view .track-duration-row .explicit-tag {
+  margin-left: 0;
+  flex: 0 0 auto;
 }
