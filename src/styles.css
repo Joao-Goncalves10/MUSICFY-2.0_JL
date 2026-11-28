@@ -19,7 +19,7 @@
     radial-gradient(circle at top left, rgba(78, 194, 177, 0.24), transparent 26%),
     radial-gradient(circle at top right, rgba(34, 115, 255, 0.18), transparent 24%),
     linear-gradient(180deg, #090b0f 0%, #10151b 74%, #0a0d12 100%);
-  --panel-background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+  --panel-background: #252525;
   --panel-border: rgba(255, 255, 255, 0.08);
   --control-background: rgba(255, 255, 255, 0.08);
   --control-border: rgba(255, 255, 255, 0.16);
@@ -11857,4 +11857,29 @@ body {
 .release-view .track-duration-row .explicit-tag {
   margin-left: 0;
   flex: 0 0 auto;
+}
+
+@media (max-width: 600px) {
+  .home-featured-slide .home-featured-copy .eyebrow {
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+  }
+
+  .home-featured-slide .home-featured-copy h2 {
+    font-size: clamp(1.15rem, 5vw, 1.5rem);
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .home-featured-slide .home-featured-copy > p:not(.eyebrow) {
+    font-size: 0.74rem;
+    line-height: 1.45;
+  }
+
+  .home-featured-slide .home-featured-copy .home-featured-cta {
+    gap: 8px;
+    margin-top: 2px;
+    padding: 8px 13px;
+    font-size: 0.76rem;
+  }
 }
