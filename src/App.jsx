@@ -1222,13 +1222,15 @@ function HomePage() {
           user={user}
           onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
         />
-        <ShareReviewButton review={review} user={user} />
-        <ReviewOwnerActions
-          review={review}
-          user={user}
-          onUpdated={handleReviewUpdated}
-          onDeleted={handleReviewDeleted}
-        />
+        <ReviewExtraActions>
+          <ShareReviewButton review={review} user={user} />
+          <ReviewOwnerActions
+            review={review}
+            user={user}
+            onUpdated={handleReviewUpdated}
+            onDeleted={handleReviewDeleted}
+          />
+        </ReviewExtraActions>
         <Link to={`/releases/${review.release_id}`} className="home-review-open-link">
           Abrir lançamento
         </Link>
@@ -2390,6 +2392,27 @@ function ReviewOwnerActions({ review, user, onUpdated, onDeleted }) {
   );
 }
 
+function ReviewExtraActions({ children }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  return (
+    <div className={`review-extra-actions${isOpen ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="review-options-toggle"
+        aria-label="Opções da resenha"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((value) => !value)}
+      >
+        <span aria-hidden="true">⋮</span>
+      </button>
+      <div className="review-extra-actions-menu">
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function ReviewGif({ src }) {
   const [hasError, setHasError] = useState(false);
 
@@ -3184,10 +3207,6 @@ function ArtistDetailPage() {
           Ver discografia
         </a>
         <ArtistFollowButton artistId={artistData.artist.id} />
-        <nav className="artist-page-tabs" aria-label="Seções do artista">
-          <a href="#artist-discography">Lançamentos</a>
-          <a href="#artist-about">Sobre</a>
-        </nav>
         {user?.role === 'ADMIN' && (
           <Link to={`/admin?editArtist=${artistData.artist.id}`} className="secondary-btn compact-btn edit-release-action">
             Editar perfil
@@ -3729,13 +3748,15 @@ function ReleaseDetailPage() {
                   <div className="track-main">
                     <div className="track-text-block">
                       <strong>{track.title}</strong>
-                      <small>{track.duration}</small>
-                    </div>
-                    {Boolean(track.explicit) && (
-                      <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
-                        E
+                      <span className="track-duration-row">
+                        <small>{track.duration}</small>
+                        {Boolean(track.explicit) && (
+                          <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
+                            E
+                          </span>
+                        )}
                       </span>
-                    )}
+                    </div>
                   </div>
                   <div className="track-actions">
                     {track.youtube_url && (
@@ -4048,23 +4069,25 @@ function ReleaseDetailPage() {
                   user={user}
                   onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
                 />
-                <ShareReviewButton
-                  review={{
-                    ...review,
-                    release_title: release.title,
-                    release_cover: releaseCoverUrl,
-                    artist_name: release.artist_name,
-                    accent_color: release.accent_color,
-                    artist_accent_color: release.artist_accent_color,
-                  }}
-                  user={user}
-                />
-                <ReviewOwnerActions
-                  review={review}
-                  user={user}
-                  onUpdated={handleReviewUpdated}
-                  onDeleted={handleReviewDeleted}
-                />
+                <ReviewExtraActions>
+                  <ShareReviewButton
+                    review={{
+                      ...review,
+                      release_title: release.title,
+                      release_cover: releaseCoverUrl,
+                      artist_name: release.artist_name,
+                      accent_color: release.accent_color,
+                      artist_accent_color: release.artist_accent_color,
+                    }}
+                    user={user}
+                  />
+                  <ReviewOwnerActions
+                    review={review}
+                    user={user}
+                    onUpdated={handleReviewUpdated}
+                    onDeleted={handleReviewDeleted}
+                  />
+                </ReviewExtraActions>
               </div>
             </div>
           ))}
@@ -4913,21 +4936,23 @@ function ProfilePage() {
                       <small>{review.created_at}</small>
                       <div className="profile-review-actions">
                         <ReviewLikeButton review={review} user={user} />
-                        <ShareReviewButton
-                          review={{
-                            ...review,
-                            avatar_url: profile.user.avatar_url,
-                            full_name: profile.user.full_name,
-                            username: profile.user.username,
-                          }}
-                          user={user}
-                        />
-                        <ReviewOwnerActions
-                          review={review}
-                          user={user}
-                          onUpdated={handleReviewUpdated}
-                          onDeleted={handleReviewDeleted}
-                        />
+                        <ReviewExtraActions>
+                          <ShareReviewButton
+                            review={{
+                              ...review,
+                              avatar_url: profile.user.avatar_url,
+                              full_name: profile.user.full_name,
+                              username: profile.user.username,
+                            }}
+                            user={user}
+                          />
+                          <ReviewOwnerActions
+                            review={review}
+                            user={user}
+                            onUpdated={handleReviewUpdated}
+                            onDeleted={handleReviewDeleted}
+                          />
+                        </ReviewExtraActions>
                       </div>
                     </div>
                   </div>
