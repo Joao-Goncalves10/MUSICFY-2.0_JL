@@ -3057,7 +3057,7 @@ select option:checked {
 }
 
 .track-item span {
-  background: rgba(142, 163, 255, 0.18);
+  /* background: rgba(142, 163, 255, 0.18); */
   width: 30px;
   height: 30px;
   border-radius: 50%;
