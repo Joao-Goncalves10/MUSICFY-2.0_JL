@@ -3188,6 +3188,29 @@ function ArtistDetailPage() {
 
   if (!artistData) return <div className="loading-panel">Carregando artista…</div>;
 
+  const artistReleases = artistData.releases || [];
+  const releaseTypeOf = (release) => String(release.release_type || '').trim().toLowerCase();
+  const byReleaseDateDesc = (first, second) => (
+    String(second.release_date || '').localeCompare(String(first.release_date || ''))
+    || (Number(second.id) - Number(first.id))
+  );
+  const albums = artistReleases.filter((release) => releaseTypeOf(release) === 'album').sort(byReleaseDateDesc);
+  const eps = artistReleases.filter((release) => releaseTypeOf(release) === 'ep').sort(byReleaseDateDesc);
+  const singles = artistReleases.filter((release) => releaseTypeOf(release) === 'single').sort(byReleaseDateDesc);
+  const popularAlbums = [...albums]
+    .filter((release) => Number(release.review_count || 0) > 0)
+    .sort((first, second) => (
+      Number(second.review_count || 0) - Number(first.review_count || 0)
+      || Number(second.avg_rating || 0) - Number(first.avg_rating || 0)
+      || String(first.title || '').localeCompare(String(second.title || ''))
+    ))
+    .slice(0, 3);
+  const releaseGroups = [
+    { key: 'albums', title: 'Álbuns', releases: albums },
+    { key: 'eps', title: 'EPs', releases: eps },
+    { key: 'singles', title: 'Singles', releases: singles },
+  ].filter((group) => group.releases.length > 0);
+
   const accentStyle = artistData.artist.accent_color
     ? { '--artist-accent': artistData.artist.accent_color }
     : undefined;
@@ -3231,30 +3254,29 @@ function ArtistDetailPage() {
       </div>
 
       <section className="artist-discography" id="artist-discography">
-        <div className="artist-section-heading">
-          <p className="eyebrow">Conheça a discografia</p>
-          <h2>Lançamentos populares</h2>
-        </div>
-        <div className="artist-release-list">
-          {artistData.releases.length ? artistData.releases.map((release, index) => (
-            <Link
-              key={release.id}
-              to={`/releases/${release.id}`}
-              className="artist-release-row"
-              style={{ '--release-accent': release.accent_color || artistData.artist.accent_color || '#31b6c5' }}
-            >
-              <span className="artist-release-rank">{index + 1}</span>
-              <img src={release.cover_url || getReleaseFallbackImage(release)} onError={(event) => handleImageError(event, getReleaseFallbackImage(release))} alt="" />
-              <span className="artist-release-copy">
-                <strong>{release.title}</strong>
-                <small>{release.release_type} <span aria-hidden="true">•</span> {release.release_date}</small>
-              </span>
-              <span className="artist-release-open">Abrir lançamento <span aria-hidden="true">↗</span></span>
-            </Link>
-          )) : (
-            <p className="artist-empty-state">Este artista ainda não tem lançamentos cadastrados.</p>
-          )}
-        </div>
+        {popularAlbums.length > 0 && (
+          <section className="artist-popular-releases" aria-label="Lançamentos populares">
+            <div className="artist-section-heading">
+              <p className="eyebrow">Conheça a discografia</p>
+              <h2>Lançamentos populares</h2>
+            </div>
+            <ReleaseCarousel releases={popularAlbums} />
+          </section>
+        )}
+        {artistReleases.length ? (
+          <div className="artist-release-list">
+            {releaseGroups.map((group) => (
+              <section key={group.key} className="artist-release-group">
+                <div className="artist-section-heading artist-release-group-heading">
+                  <h3>{group.title}</h3>
+                </div>
+                <ReleaseCarousel releases={group.releases} />
+              </section>
+            ))}
+          </div>
+        ) : (
+          <p className="artist-empty-state">Este artista ainda não tem lançamentos cadastrados.</p>
+        )}
       </section>
 
       <section className="artist-about" id="artist-about">
@@ -3266,11 +3288,13 @@ function ArtistDetailPage() {
   );
 }
 
-function ReleaseCard({ release, showListen = false }) {
+function ReleaseCard({ release, showListen = false, showRating = false }) {
   const releaseArtistNames = [
     release.artist_name,
     ...(release.featured_artists || []).map((artist) => artist.name),
   ].filter((name, index, names) => name && names.indexOf(name) === index);
+
+  const hasRating = Number(release.review_count || 0) > 0 && release.avg_rating !== null && release.avg_rating !== undefined;
 
   return (
     <Link
@@ -3284,9 +3308,105 @@ function ReleaseCard({ release, showListen = false }) {
         <h3>{release.title}</h3>
         <p>{releaseArtistNames.join(' feat. ') || 'Artista'}</p>
         <small>{release.release_date}</small>
+        {showRating && (
+          <span className="release-card-rating" aria-label={hasRating ? `Média de nota ${Number(release.avg_rating).toFixed(1)}` : 'Sem avaliações'}>
+            <span aria-hidden="true">★</span>
+            {hasRating ? Number(release.avg_rating).toFixed(1) : 'Sem avaliações'}
+            {hasRating && <small>{Number(release.review_count)} {Number(release.review_count) === 1 ? 'avaliação' : 'avaliações'}</small>}
+          </span>
+        )}
         {showListen && <span className="listen-album-btn"><span aria-hidden="true">▶</span> Ouvir álbum</span>}
       </div>
     </Link>
+  );
+}
+
+function ReleaseCarousel({ releases }) {
+  const trackRef = useRef(null);
+  const dragRef = useRef({ isDragging: false, didDrag: false, startX: 0, startScrollLeft: 0 });
+  const [canScroll, setCanScroll] = useState(false);
+
+  const updateCanScroll = useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    setCanScroll(track.scrollWidth > track.clientWidth + 1);
+  }, []);
+
+  useEffect(() => {
+    updateCanScroll();
+    window.addEventListener('resize', updateCanScroll);
+    return () => window.removeEventListener('resize', updateCanScroll);
+  }, [updateCanScroll, releases]);
+
+  const scroll = (direction) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.scrollBy({ left: direction * Math.max(track.clientWidth * 0.75, 220), behavior: 'smooth' });
+  };
+
+  const handlePointerDown = (event) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    dragRef.current = {
+      isDragging: true,
+      didDrag: false,
+      startX: event.clientX,
+      startScrollLeft: trackRef.current.scrollLeft,
+    };
+  };
+
+  const handlePointerMove = (event) => {
+    const drag = dragRef.current;
+    if (!drag.isDragging) return;
+    const distance = event.clientX - drag.startX;
+    if (Math.abs(distance) > 5) drag.didDrag = true;
+    if (drag.didDrag) {
+      event.preventDefault();
+      trackRef.current.scrollLeft = drag.startScrollLeft - distance;
+    }
+  };
+
+  const stopDrag = () => {
+    dragRef.current.isDragging = false;
+    if (dragRef.current.didDrag) {
+      window.setTimeout(() => {
+        dragRef.current.didDrag = false;
+      }, 0);
+    }
+  };
+
+  return (
+    <div className="genre-carousel release-carousel">
+      <div
+        ref={trackRef}
+        className="genre-track release-track"
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
+        onPointerLeave={() => {
+          if (!dragRef.current.isDragging) return;
+          stopDrag();
+          dragRef.current.didDrag = false;
+        }}
+        onClickCapture={(event) => {
+          if (!dragRef.current.didDrag) return;
+          event.preventDefault();
+          event.stopPropagation();
+          dragRef.current.didDrag = false;
+        }}
+        onScroll={updateCanScroll}
+      >
+        {releases.map((release) => (
+          <ReleaseCard key={release.id} release={release} showRating />
+        ))}
+      </div>
+      {canScroll && (
+        <div className="genre-controls release-carousel-controls">
+          <button type="button" aria-label="Ver lançamentos anteriores" onClick={() => scroll(-1)}>‹</button>
+          <button type="button" aria-label="Ver mais lançamentos" onClick={() => scroll(1)}>›</button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -3764,12 +3884,12 @@ function ReleaseDetailPage() {
                   <div className="track-main">
                     <div className="track-text-block">
                       <strong>{track.title}</strong>
-                      <span className="track-duration-row">
-                        {Boolean(track.explicit) && (
+                      {Boolean(track.explicit) && (
                           <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
                             E
                           </span>
                         )}
+                      <span className="track-duration-row">
                         <small>{track.duration}</small>
                       </span>
                     </div>
@@ -3789,7 +3909,7 @@ function ReleaseDetailPage() {
                     {(track.lyrics || track.translation) && (
                       <button
                         type="button"
-                        className="ghost-btn track-compact-btn"
+                        className="track-link-btn"
                         aria-expanded={isLyricsOpen}
                         onClick={() => {
                           if (isLyricsOpen) {
@@ -3808,7 +3928,7 @@ function ReleaseDetailPage() {
                       </button>
                     )}
                     {canWrite && (
-                      <button type="button" className="ghost-btn track-compact-btn" onClick={() => navigate(`/chat?track=${track.id}&release=${release.id}`)}>Compartilhar</button>
+                      <button type="button" className="track-link-btn" onClick={() => navigate(`/chat?track=${track.id}&release=${release.id}`)}>Compartilhar</button>
                     )}
                     {canWrite && (
                       <button
@@ -3824,7 +3944,7 @@ function ReleaseDetailPage() {
                     {canWrite && (
                       <button
                         type="button"
-                        className={`ghost-btn track-compact-btn playlist-btn${isTrackInSelectedPlaylist ? ' is-in-playlist' : ''}`}
+                        className={`track-link-btn playlist-btn${isTrackInSelectedPlaylist ? ' is-in-playlist' : ''}`}
                         onClick={() => addTrackToPlaylist(track.id)}
                         disabled={isTrackInSelectedPlaylist || isAddingToPlaylist}
                         aria-label={isTrackInSelectedPlaylist ? 'Música já está na playlist selecionada' : 'Adicionar música à playlist'}
@@ -5135,9 +5255,7 @@ function ProfilePage() {
               <h2>Playlists</h2>
               <p>{visibleProfilePlaylists.length} de {profile.playlists.length} playlists</p>
             </div>
-          </div>
-
-          {canManageProfile && (
+            {canManageProfile && (
             <div className="profile-playlist-toolbar">
               <button
                 type="button"
@@ -5151,6 +5269,7 @@ function ProfilePage() {
               </button>
             </div>
           )}
+          </div>
 
           {canManageProfile && showPlaylistCreator && (
             <form className="playlist-create-panel glass-panel" onSubmit={(event) => {
