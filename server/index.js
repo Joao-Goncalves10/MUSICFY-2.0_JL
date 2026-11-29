@@ -1132,9 +1132,17 @@ app.get('/api/artists/:id', async (req, res) => {
   `, [req.params.id]);
 
   const releases = await allDb(`
-    SELECT r.*, a.name AS artist_name
+    SELECT r.*, a.name AS artist_name,
+      rv.avg_rating, COALESCE(rv.review_count, 0) AS review_count
     FROM releases r
     JOIN artists a ON a.id = r.artist_id
+    LEFT JOIN (
+      SELECT rv.release_id, ROUND(AVG(rv.rating), 1) AS avg_rating, COUNT(*) AS review_count
+      FROM reviews rv
+      JOIN users u ON u.id = rv.user_id
+      WHERE u.is_suspended = 0
+      GROUP BY release_id
+    ) rv ON rv.release_id = r.id
     WHERE r.artist_id = ?
       OR EXISTS (SELECT 1 FROM release_artists ra WHERE ra.release_id = r.id AND ra.artist_id = ?)
     ORDER BY r.release_date DESC

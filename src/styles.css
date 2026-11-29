@@ -2656,6 +2656,47 @@ select option:checked {
   background: var(--control-hover);
 }
 
+.release-carousel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.release-carousel .release-carousel-controls {
+  order: -1;
+  justify-content: flex-end;
+}
+
+.release-track {
+  gap: 14px;
+  padding-top: 2px;
+}
+
+.genre-track .release-card {
+  flex: 0 0 clamp(200px, 24vw, 240px);
+}
+
+.release-card-rating {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.release-card-rating > span[aria-hidden="true"] {
+  color: #f5c518;
+}
+
+.release-card-rating small {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
 .explore-filter-label {
   padding: 0.38rem 0.8rem;
   border: 1px solid rgba(155, 229, 199, 0.22);
@@ -3405,6 +3446,19 @@ textarea {
   gap: 14px;
 }
 
+.artist-popular-releases,
+.artist-release-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.artist-release-group-heading h3 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
+  letter-spacing: -0.03em;
+}
+
 .artist-section-heading .eyebrow,
 .artist-about .eyebrow {
   margin: 0 0 5px;
@@ -3419,7 +3473,7 @@ textarea {
 
 .artist-release-list {
   display: grid;
-  gap: 4px;
+  gap: 18px;
 }
 
 .artist-release-row {
@@ -5999,6 +6053,7 @@ textarea {
   font-size: 0.73rem;
 }
 
+.release-view .track-link-btn svg,
 .release-view .track-compact-btn svg {
   width: 14px;
   height: 14px;
@@ -8917,7 +8972,7 @@ textarea {
 .album-video-list {
   display: grid;
   gap: 8px;
-  max-height: 480px;
+  max-height: 615px;
   overflow-y: auto;
   padding: 2px 4px 2px 2px;
   scrollbar-color: color-mix(in srgb, var(--release-accent, #31b6c5) 42%, transparent) transparent;
