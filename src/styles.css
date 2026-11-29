@@ -11002,6 +11002,13 @@ body {
   display: block;
 }
 
+.story-share-preview-link {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
 .story-share-placeholder {
   display: grid;
   place-items: center;
