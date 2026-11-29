@@ -4527,10 +4527,17 @@ function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [profileImageUploads, setProfileImageUploads] = useState(0);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState('');
+  const [favoriteTrackQuery, setFavoriteTrackQuery] = useState('');
+  const [favoriteTrackResults, setFavoriteTrackResults] = useState([]);
+  const [selectedFavoriteTrack, setSelectedFavoriteTrack] = useState(null);
+  const [isSearchingFavoriteTracks, setIsSearchingFavoriteTracks] = useState(false);
+  const [favoriteTrackSearchError, setFavoriteTrackSearchError] = useState('');
   const [activeTab, setActiveTab] = useState(() => (
     profileSearchParams.get('tab') === 'playlists' ? 'playlists' : 'overview'
   ));
-  const [form, setForm] = useState({ username: '', full_name: '', bio: '', avatar_url: '', banner_url: '' });
+  const [form, setForm] = useState({ username: '', full_name: '', bio: '', avatar_url: '', banner_url: '', favorite_track_id: '' });
   const [playlistName, setPlaylistName] = useState('');
   const [playlistDescription, setPlaylistDescription] = useState('');
   const [playlistCoverUrl, setPlaylistCoverUrl] = useState('');
@@ -4563,12 +4570,47 @@ function ProfilePage() {
       bio: res.data.user.bio || '',
       avatar_url: res.data.user.avatar_url || '',
       banner_url: res.data.user.banner_url || '',
+      favorite_track_id: res.data.user.favorite_track?.id ? String(res.data.user.favorite_track.id) : '',
     });
+    setSelectedFavoriteTrack(res.data.user.favorite_track || null);
   };
 
   useEffect(() => {
     loadProfile();
   }, [userId, user]);
+
+  useEffect(() => {
+    const query = favoriteTrackQuery.trim();
+    if (!isEditing || query.length < 2) {
+      setFavoriteTrackResults([]);
+      setIsSearchingFavoriteTracks(false);
+      setFavoriteTrackSearchError('');
+      return undefined;
+    }
+
+    let active = true;
+    setIsSearchingFavoriteTracks(true);
+    setFavoriteTrackSearchError('');
+    const timer = window.setTimeout(() => {
+      api.get('/tracks/search', { params: { q: query } })
+        .then((response) => {
+          if (active) setFavoriteTrackResults(response.data || []);
+        })
+        .catch((error) => {
+          if (active) {
+            setFavoriteTrackResults([]);
+            setFavoriteTrackSearchError(error.response?.data?.error || 'Não foi possível buscar músicas no catálogo.');
+          }
+        })
+        .finally(() => {
+          if (active) setIsSearchingFavoriteTracks(false);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [favoriteTrackQuery, isEditing]);
 
   useEffect(() => {
     if (profileSearchParams.get('tab') === 'playlists') setActiveTab('playlists');
@@ -4604,9 +4646,17 @@ function ProfilePage() {
   }, [playlistInviteQuery, profile?.user?.id, user?.id]);
 
   const saveProfile = async () => {
-    await api.put('/users/me', form);
-    await loadProfile();
-    setIsEditing(false);
+    setProfileSaveError('');
+    setIsSavingProfile(true);
+    try {
+      await api.put('/users/me', form);
+      await loadProfile();
+      setIsEditing(false);
+    } catch (error) {
+      setProfileSaveError(error.response?.data?.error || 'Não foi possível salvar as alterações do perfil.');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const createPlaylist = async () => {
@@ -4746,6 +4796,21 @@ function ProfilePage() {
             <h1>{profile.user.full_name}</h1>
             <p>@{profile.user.username}</p>
             {profile.user.bio && <span>{profile.user.bio}</span>}
+            {profile.user.favorite_track && (
+              <Link to={`/releases/${profile.user.favorite_track.release_id}`} className="profile-favorite-track">
+                <img
+                  src={profile.user.favorite_track.release_cover || imagePlaceholder}
+                  onError={(event) => handleImageError(event, imagePlaceholder)}
+                  alt=""
+                />
+                <span>
+                  <small>Música preferida</small>
+                  <strong>{profile.user.favorite_track.track_title}</strong>
+                  <em>{profile.user.favorite_track.artist_name} · {profile.user.favorite_track.release_title}</em>
+                </span>
+                <i aria-hidden="true">♫</i>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -4823,7 +4888,18 @@ function ProfilePage() {
           <button type="button" role="tab" aria-selected={activeTab === 'favorites'} className={activeTab === 'favorites' ? 'is-active' : ''} onClick={() => setActiveTab('favorites')}>Curtidas</button>
         </div>
         {canManageProfile && (
-          <button type="button" className="theme-toggle profile-edit-btn" onClick={() => setIsEditing((value) => !value)}>
+          <button
+            type="button"
+            className="theme-toggle profile-edit-btn"
+            onClick={() => {
+              if (isEditing) {
+                loadProfile();
+                setFavoriteTrackQuery('');
+                setFavoriteTrackResults([]);
+              }
+              setIsEditing((value) => !value);
+            }}
+          >
             {isEditing ? 'Cancelar' : 'Editar perfil'}
           </button>
         )}
@@ -4853,9 +4929,72 @@ function ProfilePage() {
                 onUploadStateChange={(uploading) => setProfileImageUploads((count) => count + (uploading ? 1 : -1))}
               />
             </div>
+            <div className="profile-favorite-picker">
+              <label className="auth-field" htmlFor="favorite-track-search">
+                Música preferida no banner
+                <input
+                  id="favorite-track-search"
+                  type="search"
+                  value={favoriteTrackQuery}
+                  onChange={(event) => setFavoriteTrackQuery(event.target.value)}
+                  placeholder="Busque por música, artista ou álbum"
+                  autoComplete="off"
+                />
+              </label>
+              {selectedFavoriteTrack && (
+                <div className="profile-favorite-selection">
+                  <img
+                    src={selectedFavoriteTrack.release_cover || imagePlaceholder}
+                    onError={(event) => handleImageError(event, imagePlaceholder)}
+                    alt=""
+                  />
+                  <span>
+                    <strong>{selectedFavoriteTrack.track_title}</strong>
+                    <small>{selectedFavoriteTrack.artist_name} · {selectedFavoriteTrack.release_title}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-btn compact-btn"
+                    onClick={() => {
+                      setSelectedFavoriteTrack(null);
+                      setForm((current) => ({ ...current, favorite_track_id: '' }));
+                    }}
+                  >
+                    Remover
+                  </button>
+                </div>
+              )}
+              {isSearchingFavoriteTracks && <p className="profile-track-search-message">Buscando músicas…</p>}
+              {favoriteTrackSearchError && <p className="error-text" role="alert">{favoriteTrackSearchError}</p>}
+              {favoriteTrackResults.length > 0 && (
+                <div className="profile-favorite-results" role="group" aria-label="Resultados de músicas">
+                  {favoriteTrackResults.map((track) => (
+                    <button
+                      type="button"
+                      key={track.id}
+                      onClick={() => {
+                        setSelectedFavoriteTrack(track);
+                        setForm((current) => ({ ...current, favorite_track_id: String(track.id) }));
+                        setFavoriteTrackQuery('');
+                        setFavoriteTrackResults([]);
+                      }}
+                    >
+                      <img src={track.release_cover || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                      <span><strong>{track.track_title}</strong><small>{track.artist_name} · {track.release_title}</small></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!isSearchingFavoriteTracks && favoriteTrackQuery.trim().length >= 2 && !favoriteTrackSearchError && favoriteTrackResults.length === 0 && (
+                <p className="profile-track-search-message">Nenhuma música encontrada.</p>
+              )}
+            </div>
             <textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Biografia" rows="4" />
           </div>
-          <button type="button" className="primary-btn" disabled={profileImageUploads > 0} onClick={saveProfile}>Salvar alterações</button>
+          {profileSaveError && <p className="error-text" role="alert">{profileSaveError}</p>}
+          <button type="button" className="primary-btn" disabled={profileImageUploads > 0 || isSavingProfile} onClick={saveProfile}>
+            {isSavingProfile ? 'Salvando…' : 'Salvar alterações'}
+          </button>
         </div>
       )}
 

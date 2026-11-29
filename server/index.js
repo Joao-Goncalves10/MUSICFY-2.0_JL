@@ -548,6 +548,31 @@ async function initializeDatabase() {
     await execDb('ALTER TABLE users ADD COLUMN is_approved TINYINT(1) NOT NULL DEFAULT 1');
   }
 
+  const favoriteTrackColumn = await getDb(`
+    SELECT COLUMN_NAME
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'favorite_track_id'
+  `);
+  if (!favoriteTrackColumn) {
+    await execDb('ALTER TABLE users ADD COLUMN favorite_track_id BIGINT UNSIGNED NULL');
+  }
+  const favoriteTrackIndex = await getDb(`
+    SELECT INDEX_NAME
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_favorite_track_id'
+  `);
+  if (!favoriteTrackIndex) {
+    await execDb('ALTER TABLE users ADD INDEX idx_users_favorite_track_id (favorite_track_id)');
+  }
+  const favoriteTrackConstraint = await getDb(`
+    SELECT CONSTRAINT_NAME
+    FROM information_schema.REFERENTIAL_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND CONSTRAINT_NAME = 'fk_users_favorite_track'
+  `);
+  if (!favoriteTrackConstraint) {
+    await execDb('ALTER TABLE users ADD CONSTRAINT fk_users_favorite_track FOREIGN KEY (favorite_track_id) REFERENCES tracks(id) ON DELETE SET NULL');
+  }
+
   await runDb(
     `INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES ('require_profile_approval', '1')`
   );
@@ -805,6 +830,25 @@ app.delete('/api/content/:entityType/:id/links/:linkId', requireAuth, requireAdm
   );
   if (!result.changes) return res.status(404).json({ error: 'Link not found.' });
   return res.json({ deleted: true });
+});
+
+app.get('/api/tracks/search', requireAuth, async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (query.length < 2) return res.json([]);
+  if (query.length > 80) return res.status(400).json({ error: 'A busca deve ter no máximo 80 caracteres.' });
+  const search = `%${query}%`;
+  const tracks = await allDb(`
+    SELECT t.id, t.title AS track_title, t.duration, t.youtube_url,
+      r.id AS release_id, r.title AS release_title, r.cover_url AS release_cover,
+      a.name AS artist_name
+    FROM tracks t
+    JOIN releases r ON r.id = t.release_id
+    JOIN artists a ON a.id = r.artist_id
+    WHERE t.title LIKE ? OR r.title LIKE ? OR a.name LIKE ?
+    ORDER BY a.name ASC, r.title ASC, t.track_number ASC
+    LIMIT 30
+  `, [search, search, search]);
+  return res.json(tracks);
 });
 
 app.get('/api/tracks/:id/texts', async (req, res) => {
@@ -2403,7 +2447,7 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
   const userId = parsePositiveId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'Invalid user ID.' });
   const user = await getDb(
-    'SELECT id, username, full_name, avatar_url, banner_url, bio, created_at, is_approved FROM users WHERE id = ? AND is_suspended = 0',
+    'SELECT id, username, full_name, avatar_url, banner_url, favorite_track_id, bio, created_at, is_approved FROM users WHERE id = ? AND is_suspended = 0',
     [userId]
   );
   const canViewPendingProfile = (
@@ -2473,6 +2517,17 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
     WHERE f.user_id = ?
     ORDER BY f.created_at DESC
   `, [userId]);
+  const favoriteTrack = user.favorite_track_id
+    ? await getDb(`
+      SELECT t.id, t.title AS track_title, t.duration, t.youtube_url,
+        r.id AS release_id, r.title AS release_title, r.cover_url AS release_cover,
+        a.name AS artist_name
+      FROM tracks t
+      JOIN releases r ON r.id = t.release_id
+      JOIN artists a ON a.id = r.artist_id
+      WHERE t.id = ?
+    `, [user.favorite_track_id])
+    : null;
   const social = await getDb(`
     SELECT
       (SELECT COUNT(*) FROM user_follows WHERE followed_id = ?) AS followers,
@@ -2482,7 +2537,13 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
       ) AS is_following
   `, [userId, userId, req.user?.id || 0, userId]);
 
-  return res.json({ user: normalizePublicUser(user), reviews, playlists, favorites, social });
+  return res.json({
+    user: { ...normalizePublicUser(user), favorite_track: favoriteTrack },
+    reviews,
+    playlists,
+    favorites,
+    social,
+  });
 });
 
 app.put('/api/users/me', requireAuth, async (req, res) => {
@@ -2491,10 +2552,24 @@ app.put('/api/users/me', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Use URLs de imagem com até 512 caracteres ou carregue arquivos de imagem.' });
   }
 
-  await runDb(
-    `UPDATE users SET username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-    [username || '', full_name || '', bio || '', avatar_url || '', banner_url || '', req.user.id]
-  );
+  const hasFavoriteTrackId = Object.prototype.hasOwnProperty.call(req.body, 'favorite_track_id');
+  const favoriteTrackId = req.body.favorite_track_id === '' || req.body.favorite_track_id === null
+    ? null
+    : parsePositiveId(req.body.favorite_track_id);
+  if (hasFavoriteTrackId && req.body.favorite_track_id !== '' && req.body.favorite_track_id !== null && !favoriteTrackId) {
+    return res.status(400).json({ error: 'Selecione uma música válida.' });
+  }
+  if (favoriteTrackId && !await getDb('SELECT id FROM tracks WHERE id = ?', [favoriteTrackId])) {
+    return res.status(400).json({ error: 'A música selecionada não existe mais no catálogo.' });
+  }
+
+  const updateFields = hasFavoriteTrackId
+    ? 'username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?, favorite_track_id = ?'
+    : 'username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?';
+  const updateValues = [username || '', full_name || '', bio || '', avatar_url || '', banner_url || ''];
+  if (hasFavoriteTrackId) updateValues.push(favoriteTrackId);
+  updateValues.push(req.user.id);
+  await runDb(`UPDATE users SET ${updateFields}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, updateValues);
   const user = await getDb('SELECT * FROM users WHERE id = ?', [req.user.id]);
   return res.json({ user: normalizeUser(user) });
 });

@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NOT NULL,
   avatar_url VARCHAR(512) NULL,
   banner_url VARCHAR(512) NULL,
+  favorite_track_id BIGINT UNSIGNED NULL,
   bio TEXT NULL,
   `role` VARCHAR(32) NOT NULL DEFAULT 'USER',
   is_suspended TINYINT(1) NOT NULL DEFAULT 0,
@@ -24,7 +25,8 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  KEY idx_users_favorite_track_id (favorite_track_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
