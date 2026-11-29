@@ -3747,23 +3747,6 @@ function ReleaseDetailPage() {
           </p>
 
           <div className="action-row">
-            {videoTracks.length > 0 && (
-              <button
-                type="button"
-                className="secondary-btn release-videos-link"
-                onClick={() => videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              >
-                ▶ Ver videoclipes <span>{videoTracks.length}</span>
-              </button>
-            )}
-            {canWrite && (
-              <button className="secondary-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>Compartilhar álbum</button>
-            )}
-            {canWrite && (
-              <button className="primary-btn" onClick={togglePreSave} type="button">
-                {preSaved ? 'Remover pré-save' : isFutureRelease ? 'Pré-salvar lançamento' : 'Salvar lançamento'}
-              </button>
-            )}
             {canWrite && (
               <button className="secondary-btn" onClick={() => {
                 setMessage('');
@@ -3772,6 +3755,23 @@ function ReleaseDetailPage() {
                 Avaliar
               </button>
             )}
+            {videoTracks.length > 0 && (
+              <button
+                type="button"
+                className="track-link-btn release-videos-link"
+                onClick={() => videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
+                ▶ Ver videoclipes <span>{videoTracks.length}</span>
+              </button>
+            )}
+            {canWrite && (
+              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>Compartilhar</button>
+            )}
+            {/* {canWrite && (
+              <button className="primary-btn" onClick={togglePreSave} type="button">
+                {preSaved ? 'Remover pré-save' : isFutureRelease ? 'Pré-salvar lançamento' : 'Salvar lançamento'}
+              </button>
+            )} */}
             {user?.role === 'ADMIN' && (
               <Link to={`/admin?editRelease=${release.id}`} className="secondary-btn edit-release-action">
                 Editar álbum
@@ -3884,12 +3884,12 @@ function ReleaseDetailPage() {
                   <div className="track-main">
                     <div className="track-text-block">
                       <strong>{track.title}</strong>
-                      {Boolean(track.explicit) && (
+                      <span className="track-duration-row">
+                        {Boolean(track.explicit) && (
                           <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
                             E
                           </span>
                         )}
-                      <span className="track-duration-row">
                         <small>{track.duration}</small>
                       </span>
                     </div>
