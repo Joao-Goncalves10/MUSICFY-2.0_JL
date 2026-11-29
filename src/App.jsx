@@ -1223,7 +1223,6 @@ function HomePage() {
           onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
         />
         <ReviewExtraActions>
-          <ShareReviewButton review={review} user={user} />
           <ReviewOwnerActions
             review={review}
             user={user}
