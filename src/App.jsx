@@ -5228,14 +5228,34 @@ function AuthPage() {
   }, [user, navigate]);
 
   useEffect(() => {
-    const googleToken = authSearchParams.get('google_token');
-    if (authSearchParams.get('google_error')) setError('Não foi possível configurar ou concluir o login com Google.');
+    const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
+    const googleToken = fragmentParams.get('google_token');
+    const hasGoogleError = authSearchParams.has('google_error');
+    if (hasGoogleError) setError('Não foi possível configurar ou concluir o login com Google.');
+    if (googleToken) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    if (hasGoogleError) {
+      const next = new URLSearchParams(authSearchParams);
+      next.delete('google_error');
+      setAuthSearchParams(next, { replace: true });
+    }
     if (!googleToken) return;
     api.get('/auth/me', { headers: { Authorization: `Bearer ${googleToken}` } })
       .then(({ data }) => { login(googleToken, data.user); navigate('/', { replace: true }); })
       .catch(() => setError('Não foi possível concluir o login com Google.'));
-    const next = new URLSearchParams(authSearchParams); next.delete('google_token'); next.delete('google_error'); setAuthSearchParams(next, { replace: true });
   }, [authSearchParams, login, navigate, setAuthSearchParams]);
+
+  useEffect(() => {
+    const token = authSearchParams.get('reset_token');
+    if (!token) return;
+    setResetToken(token);
+    setAuthMode('forgot');
+    setResetMessage('');
+    const next = new URLSearchParams(authSearchParams);
+    next.delete('reset_token');
+    setAuthSearchParams(next, { replace: true });
+  }, [authSearchParams, setAuthSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -5257,15 +5277,17 @@ function AuthPage() {
     try {
       const { data } = await api.post('/auth/forgot-password', { email: resetEmail });
       setResetMessage(data.message);
-      if (data.reset_token) setResetToken(data.reset_token);
     } catch (err) { setError(err.response?.data?.error || 'Não foi possível solicitar a recuperação.'); }
   };
 
   const resetPassword = async (event) => {
     event.preventDefault();
+    setError('');
     try {
       await api.post('/auth/reset-password', { token: resetToken, password: form.password });
       setResetMessage('Senha redefinida. Agora você já pode entrar.');
+      setResetToken('');
+      setForm((current) => ({ ...current, password: '' }));
       setAuthMode('login');
       setMode('login');
     } catch (err) { setError(err.response?.data?.error || 'Não foi possível redefinir a senha.'); }
@@ -5313,15 +5335,15 @@ function AuthPage() {
 
       <div className="auth-box glass-panel">
         <div className="auth-box-heading">
-          <p className="auth-eyebrow">{mode === 'login' ? 'BOM TER VOCÊ DE VOLTA' : 'ENTRE PARA A COMUNIDADE'}</p>
-          <h2>{mode === 'login' ? 'A música continua.' : 'Sua jornada começa aqui.'}</h2>
-          <p>{mode === 'login' ? 'Entre na sua conta para continuar.' : 'Crie sua conta e encontre seu próximo som favorito.'}</p>
+          <p className="auth-eyebrow">{authMode === 'forgot' ? 'RECUPERE SEU ACESSO' : mode === 'login' ? 'BOM TER VOCÊ DE VOLTA' : 'ENTRE PARA A COMUNIDADE'}</p>
+          <h2>{authMode === 'forgot' ? 'Vamos recuperar sua conta.' : mode === 'login' ? 'A música continua.' : 'Sua jornada começa aqui.'}</h2>
+          <p>{authMode === 'forgot' ? 'Enviaremos um link seguro para o e-mail cadastrado.' : mode === 'login' ? 'Entre na sua conta para continuar.' : 'Crie sua conta e encontre seu próximo som favorito.'}</p>
         </div>
 
-        <div className="auth-toggle" role="group" aria-label="Tipo de acesso">
+        {authMode !== 'forgot' && <div className="auth-toggle" role="group" aria-label="Tipo de acesso">
           <button aria-pressed={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }} type="button">Entrar</button>
           <button aria-pressed={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }} type="button">Criar conta</button>
-        </div>
+        </div>}
 
         {authMode === 'forgot' ? (
           <form onSubmit={resetToken ? resetPassword : requestPasswordReset} className="auth-form">
@@ -5375,7 +5397,8 @@ function AuthPage() {
           </button>
         </form>}
 
-        {mode === 'login' && <div className="auth-extra-actions"><button type="button" className="auth-text-button" onClick={() => { setAuthMode('forgot'); setError(''); }}>Esqueci minha senha</button><button type="button" className="google-login-btn" onClick={() => { window.location.href = '/api/auth/google'; }}>Continuar com Google</button></div>}
+        {authMode !== 'forgot' && resetMessage && <p className="auth-registration-note" role="status">{resetMessage}</p>}
+        {authMode !== 'forgot' && mode === 'login' && <div className="auth-extra-actions"><button type="button" className="auth-text-button" onClick={() => { setAuthMode('forgot'); setError(''); setResetMessage(''); }}>Esqueci minha senha</button><button type="button" className="google-login-btn" onClick={() => { window.location.href = '/api/auth/google'; }}>Continuar com Google</button></div>}
 
         <p className="auth-privacy-note">Sua próxima descoberta musical está a poucos segundos.</p>
       </div>
