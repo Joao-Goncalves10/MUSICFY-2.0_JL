@@ -1905,15 +1905,28 @@ function ShareReviewButton({ review, user }) {
       title: review?.release_title || 'Resenha no Musicfy',
       text: `Confira minha resenha de ${review?.release_title || 'um lançamento'} no Musicfy`,
     };
+    const shareDataWithLink = { ...shareData, url: shareUrl };
+
+    if (!navigator.share || !(navigator.canShare?.(shareData) ?? true)) {
+      downloadPng();
+      setStatusMessage('Imagem salva! Adicione um sticker de Link no Story — use "Copiar link para sticker".');
+      return;
+    }
+
     try {
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share(shareData);
-        setStatusMessage('Menu de compartilhamento aberto. Escolha o Instagram!');
-      } else {
-        downloadPng();
-      }
+      const canShareWithLink = navigator.canShare?.(shareDataWithLink) ?? true;
+      await navigator.share(canShareWithLink ? shareDataWithLink : shareData);
+      setStatusMessage(canShareWithLink
+        ? 'Imagem compartilhada com o link! Se o Instagram não criar o sticker de Link, adicione-o com "Copiar link para sticker".'
+        : 'Imagem compartilhada! Use "Copiar link para sticker" para adicionar o link clicável no Story.');
     } catch (error) {
-      if (error?.name !== 'AbortError') {
+      if (error?.name === 'AbortError') return;
+      try {
+        await navigator.share(shareData);
+        setStatusMessage('Imagem compartilhada! Use "Copiar link para sticker" para adicionar o link clicável no Story.');
+      } catch (fallbackError) {
+        if (fallbackError?.name === 'AbortError') return;
+        downloadPng();
         setStatusMessage('Não foi possível abrir o compartilhamento. Baixe a imagem e poste manualmente.');
       }
     }
@@ -2017,7 +2030,16 @@ function ShareReviewButton({ review, user }) {
               <div className="story-share-layout">
                 <div className="story-share-preview-frame">
                   {previewUrl ? (
-                    <img src={previewUrl} alt={`Prévia do cartão de Story para ${review?.release_title || 'resenha'}`} />
+                    <a
+                      className="story-share-preview-link"
+                      href={shareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Abrir resenha no site"
+                      aria-label={`Abrir resenha de ${review?.release_title || 'lançamento'} no site`}
+                    >
+                      <img src={previewUrl} alt={`Prévia do cartão de Story para ${review?.release_title || 'resenha'}`} />
+                    </a>
                   ) : (
                     <div className="story-share-placeholder">Gerando cartão…</div>
                   )}
@@ -2084,6 +2106,8 @@ function ShareReviewButton({ review, user }) {
                   </div>
                   <p className="story-share-hint">
                     No celular, toque em &ldquo;Compartilhar nos Stories&rdquo; para abrir o menu nativo e escolher o Instagram.
+                    O link da resenha é enviado junto com a imagem; se o Instagram não criar o sticker de Link automaticamente,
+                    use &ldquo;Copiar link para sticker&rdquo; e adicione um sticker de Link no seu Story.
                   </p>
                 </div>
               </div>
