@@ -29,7 +29,7 @@ This combination keeps the project lightweight while still providing a real pers
 - Public user profiles with profile discovery, follow/unfollow, and follower/following lists
 - Private user-to-user chats with unread message badges, image/GIF attachments, and shareable review cards
 - Artist follows and in-app notifications for new followers, review likes, and new releases from followed artists or pre-saved releases
-- User profile page with reviews, playlists, and favorite tracks
+- User profile page with reviews, playlists, favorite tracks, and a featured favorite song on the profile banner
 - Playlists with public detail pages, custom descriptions and covers, track add/remove/reordering, and owner-only edit/delete controls
 - Track favorites
 - Pre-save flow and notification model
@@ -61,7 +61,7 @@ This combination keeps the project lightweight while still providing a real pers
    Copy-Item .env.example .env
    ```
 
-   Fill in `TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE` from TiDB Cloud. Keep `TIDB_PORT=4000`; set `TIDB_CA_PATH` if TiDB Cloud gives you a CA certificate file. Set `JWT_SECRET` to a random value of at least 32 characters and choose a unique `MUSICFY_ADMIN_PASSWORD` of at least 12 characters for the first database startup. Do not commit `.env`.
+   Fill in `TIDB_HOST`, `TIDB_USER`, `TIDB_PASSWORD`, and `TIDB_DATABASE` from TiDB Cloud. Keep `TIDB_PORT=4000`; set `TIDB_CA_PATH` if TiDB Cloud gives you a CA certificate file. Set `JWT_SECRET` to a random value of at least 32 characters and choose a unique `MUSICFY_ADMIN_PASSWORD` of at least 12 characters for the first database startup. Configure `APP_URL` for the address where users open Musicfy. Do not commit `.env`.
 
    On macOS/Linux, create the file with `cp .env.example .env`.
 
@@ -97,6 +97,16 @@ The first database startup creates the admin account using `MUSICFY_ADMIN_USERNA
 If the admin account already exists but its password is unknown, changing `MUSICFY_ADMIN_PASSWORD` does not update the stored password. With TiDB connection settings in your local `.env` and network access enabled for your machine, run `npm run admin:reset-password`. The command uses `MUSICFY_ADMIN_USERNAME` (default `admin`), prompts for a new password without echoing it, and updates only that account if its role is `ADMIN`.
 
 If your computer cannot connect to TiDB, reset through Render instead: set `MUSICFY_ADMIN_PASSWORD` to a new password and add `MUSICFY_ADMIN_RESET_PASSWORD=true` in the service's Environment settings, then redeploy. Confirm the startup log reports a reset, and immediately remove `MUSICFY_ADMIN_RESET_PASSWORD` and save the environment. Do not leave this flag enabled; it reapplies the configured password on every startup.
+
+## Google login and password recovery
+
+Both features are optional and require server environment variables. Set them in `.env` locally and in the Render service's Environment settings after deployment:
+
+- `APP_URL` — the public front-end origin, such as `http://localhost:5173` in development or your deployed Musicfy URL.
+- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI` — create an OAuth 2.0 **Web application** client in Google Cloud Console. Add the exact value of `GOOGLE_REDIRECT_URI` (for example, `http://localhost:4000/api/auth/google/callback`) as an authorized redirect URI, and enable the Google Identity / OAuth consent screen for your project.
+- `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` — SMTP server, port (usually 587 or 465), and sender address. Set `SMTP_SECURE=true` only when your provider requires implicit TLS (normally port 465). If the provider requires authentication, also set `SMTP_USER` and `SMTP_PASS`. For Gmail SMTP, use an app password, not your Google account password.
+
+Restart/redeploy the server after changing environment variables. Password-reset links expire after 30 minutes and can only be used once. If SMTP is not configured, the recovery endpoint returns a configuration error rather than exposing a reset token.
 
 ## Database notes
 

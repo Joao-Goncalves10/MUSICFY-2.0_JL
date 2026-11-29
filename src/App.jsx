@@ -4647,10 +4647,17 @@ function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [profileImageUploads, setProfileImageUploads] = useState(0);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSaveError, setProfileSaveError] = useState('');
+  const [favoriteTrackQuery, setFavoriteTrackQuery] = useState('');
+  const [favoriteTrackResults, setFavoriteTrackResults] = useState([]);
+  const [selectedFavoriteTrack, setSelectedFavoriteTrack] = useState(null);
+  const [isSearchingFavoriteTracks, setIsSearchingFavoriteTracks] = useState(false);
+  const [favoriteTrackSearchError, setFavoriteTrackSearchError] = useState('');
   const [activeTab, setActiveTab] = useState(() => (
     profileSearchParams.get('tab') === 'playlists' ? 'playlists' : 'overview'
   ));
-  const [form, setForm] = useState({ username: '', full_name: '', bio: '', avatar_url: '', banner_url: '' });
+  const [form, setForm] = useState({ username: '', full_name: '', bio: '', avatar_url: '', banner_url: '', favorite_track_id: '' });
   const [playlistName, setPlaylistName] = useState('');
   const [playlistDescription, setPlaylistDescription] = useState('');
   const [playlistCoverUrl, setPlaylistCoverUrl] = useState('');
@@ -4683,12 +4690,47 @@ function ProfilePage() {
       bio: res.data.user.bio || '',
       avatar_url: res.data.user.avatar_url || '',
       banner_url: res.data.user.banner_url || '',
+      favorite_track_id: res.data.user.favorite_track?.id ? String(res.data.user.favorite_track.id) : '',
     });
+    setSelectedFavoriteTrack(res.data.user.favorite_track || null);
   };
 
   useEffect(() => {
     loadProfile();
   }, [userId, user]);
+
+  useEffect(() => {
+    const query = favoriteTrackQuery.trim();
+    if (!isEditing || query.length < 2) {
+      setFavoriteTrackResults([]);
+      setIsSearchingFavoriteTracks(false);
+      setFavoriteTrackSearchError('');
+      return undefined;
+    }
+
+    let active = true;
+    setIsSearchingFavoriteTracks(true);
+    setFavoriteTrackSearchError('');
+    const timer = window.setTimeout(() => {
+      api.get('/tracks/search', { params: { q: query } })
+        .then((response) => {
+          if (active) setFavoriteTrackResults(response.data || []);
+        })
+        .catch((error) => {
+          if (active) {
+            setFavoriteTrackResults([]);
+            setFavoriteTrackSearchError(error.response?.data?.error || 'Não foi possível buscar músicas no catálogo.');
+          }
+        })
+        .finally(() => {
+          if (active) setIsSearchingFavoriteTracks(false);
+        });
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [favoriteTrackQuery, isEditing]);
 
   useEffect(() => {
     if (profileSearchParams.get('tab') === 'playlists') setActiveTab('playlists');
@@ -4724,9 +4766,17 @@ function ProfilePage() {
   }, [playlistInviteQuery, profile?.user?.id, user?.id]);
 
   const saveProfile = async () => {
-    await api.put('/users/me', form);
-    await loadProfile();
-    setIsEditing(false);
+    setProfileSaveError('');
+    setIsSavingProfile(true);
+    try {
+      await api.put('/users/me', form);
+      await loadProfile();
+      setIsEditing(false);
+    } catch (error) {
+      setProfileSaveError(error.response?.data?.error || 'Não foi possível salvar as alterações do perfil.');
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const createPlaylist = async () => {
@@ -4866,6 +4916,21 @@ function ProfilePage() {
             <h1>{profile.user.full_name}</h1>
             <p>@{profile.user.username}</p>
             {profile.user.bio && <span>{profile.user.bio}</span>}
+            {profile.user.favorite_track && (
+              <Link to={`/releases/${profile.user.favorite_track.release_id}`} className="profile-favorite-track">
+                <img
+                  src={profile.user.favorite_track.release_cover || imagePlaceholder}
+                  onError={(event) => handleImageError(event, imagePlaceholder)}
+                  alt=""
+                />
+                <span>
+                  <small>Música preferida</small>
+                  <strong>{profile.user.favorite_track.track_title}</strong>
+                  <em>{profile.user.favorite_track.artist_name} · {profile.user.favorite_track.release_title}</em>
+                </span>
+                <i aria-hidden="true">♫</i>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -4943,7 +5008,18 @@ function ProfilePage() {
           <button type="button" role="tab" aria-selected={activeTab === 'favorites'} className={activeTab === 'favorites' ? 'is-active' : ''} onClick={() => setActiveTab('favorites')}>Curtidas</button>
         </div>
         {canManageProfile && (
-          <button type="button" className="theme-toggle profile-edit-btn" onClick={() => setIsEditing((value) => !value)}>
+          <button
+            type="button"
+            className="theme-toggle profile-edit-btn"
+            onClick={() => {
+              if (isEditing) {
+                loadProfile();
+                setFavoriteTrackQuery('');
+                setFavoriteTrackResults([]);
+              }
+              setIsEditing((value) => !value);
+            }}
+          >
             {isEditing ? 'Cancelar' : 'Editar perfil'}
           </button>
         )}
@@ -4973,9 +5049,72 @@ function ProfilePage() {
                 onUploadStateChange={(uploading) => setProfileImageUploads((count) => count + (uploading ? 1 : -1))}
               />
             </div>
+            <div className="profile-favorite-picker">
+              <label className="auth-field" htmlFor="favorite-track-search">
+                Música preferida no banner
+                <input
+                  id="favorite-track-search"
+                  type="search"
+                  value={favoriteTrackQuery}
+                  onChange={(event) => setFavoriteTrackQuery(event.target.value)}
+                  placeholder="Busque por música, artista ou álbum"
+                  autoComplete="off"
+                />
+              </label>
+              {selectedFavoriteTrack && (
+                <div className="profile-favorite-selection">
+                  <img
+                    src={selectedFavoriteTrack.release_cover || imagePlaceholder}
+                    onError={(event) => handleImageError(event, imagePlaceholder)}
+                    alt=""
+                  />
+                  <span>
+                    <strong>{selectedFavoriteTrack.track_title}</strong>
+                    <small>{selectedFavoriteTrack.artist_name} · {selectedFavoriteTrack.release_title}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="secondary-btn compact-btn"
+                    onClick={() => {
+                      setSelectedFavoriteTrack(null);
+                      setForm((current) => ({ ...current, favorite_track_id: '' }));
+                    }}
+                  >
+                    Remover
+                  </button>
+                </div>
+              )}
+              {isSearchingFavoriteTracks && <p className="profile-track-search-message">Buscando músicas…</p>}
+              {favoriteTrackSearchError && <p className="error-text" role="alert">{favoriteTrackSearchError}</p>}
+              {favoriteTrackResults.length > 0 && (
+                <div className="profile-favorite-results" role="group" aria-label="Resultados de músicas">
+                  {favoriteTrackResults.map((track) => (
+                    <button
+                      type="button"
+                      key={track.id}
+                      onClick={() => {
+                        setSelectedFavoriteTrack(track);
+                        setForm((current) => ({ ...current, favorite_track_id: String(track.id) }));
+                        setFavoriteTrackQuery('');
+                        setFavoriteTrackResults([]);
+                      }}
+                    >
+                      <img src={track.release_cover || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                      <span><strong>{track.track_title}</strong><small>{track.artist_name} · {track.release_title}</small></span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {!isSearchingFavoriteTracks && favoriteTrackQuery.trim().length >= 2 && !favoriteTrackSearchError && favoriteTrackResults.length === 0 && (
+                <p className="profile-track-search-message">Nenhuma música encontrada.</p>
+              )}
+            </div>
             <textarea value={form.bio} onChange={(e) => setForm({ ...form, bio: e.target.value })} placeholder="Biografia" rows="4" />
           </div>
-          <button type="button" className="primary-btn" disabled={profileImageUploads > 0} onClick={saveProfile}>Salvar alterações</button>
+          {profileSaveError && <p className="error-text" role="alert">{profileSaveError}</p>}
+          <button type="button" className="primary-btn" disabled={profileImageUploads > 0 || isSavingProfile} onClick={saveProfile}>
+            {isSavingProfile ? 'Salvando…' : 'Salvar alterações'}
+          </button>
         </div>
       )}
 
@@ -5347,14 +5486,34 @@ function AuthPage() {
   }, [user, navigate]);
 
   useEffect(() => {
-    const googleToken = authSearchParams.get('google_token');
-    if (authSearchParams.get('google_error')) setError('Não foi possível configurar ou concluir o login com Google.');
+    const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
+    const googleToken = fragmentParams.get('google_token');
+    const hasGoogleError = authSearchParams.has('google_error');
+    if (hasGoogleError) setError('Não foi possível configurar ou concluir o login com Google.');
+    if (googleToken) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    if (hasGoogleError) {
+      const next = new URLSearchParams(authSearchParams);
+      next.delete('google_error');
+      setAuthSearchParams(next, { replace: true });
+    }
     if (!googleToken) return;
     api.get('/auth/me', { headers: { Authorization: `Bearer ${googleToken}` } })
       .then(({ data }) => { login(googleToken, data.user); navigate('/', { replace: true }); })
       .catch(() => setError('Não foi possível concluir o login com Google.'));
-    const next = new URLSearchParams(authSearchParams); next.delete('google_token'); next.delete('google_error'); setAuthSearchParams(next, { replace: true });
   }, [authSearchParams, login, navigate, setAuthSearchParams]);
+
+  useEffect(() => {
+    const token = authSearchParams.get('reset_token');
+    if (!token) return;
+    setResetToken(token);
+    setAuthMode('forgot');
+    setResetMessage('');
+    const next = new URLSearchParams(authSearchParams);
+    next.delete('reset_token');
+    setAuthSearchParams(next, { replace: true });
+  }, [authSearchParams, setAuthSearchParams]);
 
   useEffect(() => {
     let active = true;
@@ -5376,15 +5535,17 @@ function AuthPage() {
     try {
       const { data } = await api.post('/auth/forgot-password', { email: resetEmail });
       setResetMessage(data.message);
-      if (data.reset_token) setResetToken(data.reset_token);
     } catch (err) { setError(err.response?.data?.error || 'Não foi possível solicitar a recuperação.'); }
   };
 
   const resetPassword = async (event) => {
     event.preventDefault();
+    setError('');
     try {
       await api.post('/auth/reset-password', { token: resetToken, password: form.password });
       setResetMessage('Senha redefinida. Agora você já pode entrar.');
+      setResetToken('');
+      setForm((current) => ({ ...current, password: '' }));
       setAuthMode('login');
       setMode('login');
     } catch (err) { setError(err.response?.data?.error || 'Não foi possível redefinir a senha.'); }
@@ -5432,15 +5593,15 @@ function AuthPage() {
 
       <div className="auth-box glass-panel">
         <div className="auth-box-heading">
-          <p className="auth-eyebrow">{mode === 'login' ? 'BOM TER VOCÊ DE VOLTA' : 'ENTRE PARA A COMUNIDADE'}</p>
-          <h2>{mode === 'login' ? 'A música continua.' : 'Sua jornada começa aqui.'}</h2>
-          <p>{mode === 'login' ? 'Entre na sua conta para continuar.' : 'Crie sua conta e encontre seu próximo som favorito.'}</p>
+          <p className="auth-eyebrow">{authMode === 'forgot' ? 'RECUPERE SEU ACESSO' : mode === 'login' ? 'BOM TER VOCÊ DE VOLTA' : 'ENTRE PARA A COMUNIDADE'}</p>
+          <h2>{authMode === 'forgot' ? 'Vamos recuperar sua conta.' : mode === 'login' ? 'A música continua.' : 'Sua jornada começa aqui.'}</h2>
+          <p>{authMode === 'forgot' ? 'Enviaremos um link seguro para o e-mail cadastrado.' : mode === 'login' ? 'Entre na sua conta para continuar.' : 'Crie sua conta e encontre seu próximo som favorito.'}</p>
         </div>
 
-        <div className="auth-toggle" role="group" aria-label="Tipo de acesso">
+        {authMode !== 'forgot' && <div className="auth-toggle" role="group" aria-label="Tipo de acesso">
           <button aria-pressed={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }} type="button">Entrar</button>
           <button aria-pressed={mode === 'register'} className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }} type="button">Criar conta</button>
-        </div>
+        </div>}
 
         {authMode === 'forgot' ? (
           <form onSubmit={resetToken ? resetPassword : requestPasswordReset} className="auth-form">
@@ -5494,7 +5655,8 @@ function AuthPage() {
           </button>
         </form>}
 
-        {mode === 'login' && <div className="auth-extra-actions"><button type="button" className="auth-text-button" onClick={() => { setAuthMode('forgot'); setError(''); }}>Esqueci minha senha</button><button type="button" className="google-login-btn" onClick={() => { window.location.href = '/api/auth/google'; }}>Continuar com Google</button></div>}
+        {authMode !== 'forgot' && resetMessage && <p className="auth-registration-note" role="status">{resetMessage}</p>}
+        {authMode !== 'forgot' && mode === 'login' && <div className="auth-extra-actions"><button type="button" className="auth-text-button" onClick={() => { setAuthMode('forgot'); setError(''); setResetMessage(''); }}>Esqueci minha senha</button><button type="button" className="google-login-btn" onClick={() => { window.location.href = '/api/auth/google'; }}>Continuar com Google</button></div>}
 
         <p className="auth-privacy-note">Sua próxima descoberta musical está a poucos segundos.</p>
       </div>

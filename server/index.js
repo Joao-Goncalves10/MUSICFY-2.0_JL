@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const mysql = require('mysql2/promise');
 const multer = require('multer');
+const nodemailer = require('nodemailer');
 require('dotenv').config();
 
 const app = express();
@@ -547,6 +548,31 @@ async function initializeDatabase() {
     await execDb('ALTER TABLE users ADD COLUMN is_approved TINYINT(1) NOT NULL DEFAULT 1');
   }
 
+  const favoriteTrackColumn = await getDb(`
+    SELECT COLUMN_NAME
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'favorite_track_id'
+  `);
+  if (!favoriteTrackColumn) {
+    await execDb('ALTER TABLE users ADD COLUMN favorite_track_id BIGINT UNSIGNED NULL');
+  }
+  const favoriteTrackIndex = await getDb(`
+    SELECT INDEX_NAME
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'idx_users_favorite_track_id'
+  `);
+  if (!favoriteTrackIndex) {
+    await execDb('ALTER TABLE users ADD INDEX idx_users_favorite_track_id (favorite_track_id)');
+  }
+  const favoriteTrackConstraint = await getDb(`
+    SELECT CONSTRAINT_NAME
+    FROM information_schema.REFERENTIAL_CONSTRAINTS
+    WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND CONSTRAINT_NAME = 'fk_users_favorite_track'
+  `);
+  if (!favoriteTrackConstraint) {
+    await execDb('ALTER TABLE users ADD CONSTRAINT fk_users_favorite_track FOREIGN KEY (favorite_track_id) REFERENCES tracks(id) ON DELETE SET NULL');
+  }
+
   await runDb(
     `INSERT IGNORE INTO app_settings (setting_key, setting_value) VALUES ('require_profile_approval', '1')`
   );
@@ -806,6 +832,25 @@ app.delete('/api/content/:entityType/:id/links/:linkId', requireAuth, requireAdm
   return res.json({ deleted: true });
 });
 
+app.get('/api/tracks/search', requireAuth, async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (query.length < 2) return res.json([]);
+  if (query.length > 80) return res.status(400).json({ error: 'A busca deve ter no máximo 80 caracteres.' });
+  const search = `%${query}%`;
+  const tracks = await allDb(`
+    SELECT t.id, t.title AS track_title, t.duration, t.youtube_url,
+      r.id AS release_id, r.title AS release_title, r.cover_url AS release_cover,
+      a.name AS artist_name
+    FROM tracks t
+    JOIN releases r ON r.id = t.release_id
+    JOIN artists a ON a.id = r.artist_id
+    WHERE t.title LIKE ? OR r.title LIKE ? OR a.name LIKE ?
+    ORDER BY a.name ASC, r.title ASC, t.track_number ASC
+    LIMIT 30
+  `, [search, search, search]);
+  return res.json(tracks);
+});
+
 app.get('/api/tracks/:id/texts', async (req, res) => {
   const trackId = Number(req.params.id);
   if (!Number.isSafeInteger(trackId) || trackId < 1) return res.status(400).json({ error: 'Invalid track ID.' });
@@ -939,53 +984,167 @@ app.get('/api/images/:id', async (req, res) => {
   return res.send(image.image_data);
 });
 
+const isEmailDeliveryConfigured = () => Boolean(
+  process.env.SMTP_HOST
+  && process.env.SMTP_PORT
+  && process.env.SMTP_FROM
+  && process.env.APP_URL
+  && Boolean(process.env.SMTP_USER) === Boolean(process.env.SMTP_PASS)
+);
+
+const getAuthPageUrl = (params = {}, req) => {
+  const appUrl = process.env.APP_URL
+    || (process.env.NODE_ENV === 'production' ? `https://${req.get('host')}` : 'http://localhost:5173');
+  const url = new URL('/auth', appUrl);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+  return url.toString();
+};
+
+const sendPasswordResetEmail = async (email, token) => {
+  const port = Number(process.env.SMTP_PORT);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('SMTP_PORT must be a valid TCP port.');
+  }
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: process.env.SMTP_SECURE === 'true' || port === 465,
+    ...(process.env.SMTP_USER && {
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    }),
+  });
+  const resetUrl = new URL('/auth', process.env.APP_URL);
+  resetUrl.searchParams.set('reset_token', token);
+  await transporter.sendMail({
+    from: process.env.SMTP_FROM,
+    to: email,
+    subject: 'Redefina sua senha do Musicfy',
+    text: `Recebemos um pedido para redefinir sua senha do Musicfy. Acesse este link nos próximos 30 minutos: ${resetUrl.toString()}\n\nSe você não pediu a redefinição, ignore este e-mail.`,
+    html: `<p>Recebemos um pedido para redefinir sua senha do Musicfy.</p><p><a href="${resetUrl.toString()}">Criar uma nova senha</a></p><p>Este link expira em 30 minutos. Se você não pediu a redefinição, ignore este e-mail.</p>`,
+  });
+};
+
 app.post('/api/auth/forgot-password', async (req, res) => {
+  if (!isEmailDeliveryConfigured()) {
+    return res.status(503).json({ error: 'A recuperação por e-mail ainda não está configurada pelo administrador.' });
+  }
   const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   if (!email) return res.status(400).json({ error: 'Informe seu e-mail.' });
   const user = await getDb('SELECT id FROM users WHERE email = ?', [email]);
   if (!user) return res.json({ message: 'Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.' });
+  const recentRequest = await getDb(
+    'SELECT id FROM password_reset_tokens WHERE user_id = ? AND created_at > DATE_SUB(CURRENT_TIMESTAMP, INTERVAL 1 MINUTE)',
+    [user.id]
+  );
+  if (recentRequest) {
+    return res.json({ message: 'Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.' });
+  }
   const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
   await runDb('DELETE FROM password_reset_tokens WHERE user_id = ?', [user.id]);
-  await runDb('INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 30 MINUTE))', [user.id, token]);
-  return res.json({ message: 'Solicitação criada. Configure um serviço de e-mail para enviar o link ao usuário.', reset_token: process.env.NODE_ENV === 'production' ? undefined : token });
+  await runDb('INSERT INTO password_reset_tokens (user_id, token, expires_at) VALUES (?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 30 MINUTE))', [user.id, tokenHash]);
+  try {
+    await sendPasswordResetEmail(email, token);
+  } catch (error) {
+    await runDb('DELETE FROM password_reset_tokens WHERE token = ?', [tokenHash]);
+    console.error('Password reset email delivery failed:', error);
+    return res.status(502).json({ error: 'Não foi possível enviar o e-mail de recuperação. Tente novamente mais tarde.' });
+  }
+  return res.json({ message: 'Se o e-mail estiver cadastrado, enviaremos as instruções de recuperação.' });
 });
 
 app.post('/api/auth/reset-password', async (req, res) => {
   const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!token || password.length < 6) return res.status(400).json({ error: 'Token e senha com pelo menos 6 caracteres são obrigatórios.' });
-  const reset = await getDb('SELECT user_id FROM password_reset_tokens WHERE token = ? AND expires_at > CURRENT_TIMESTAMP', [token]);
-  if (!reset) return res.status(400).json({ error: 'Este link expirou ou não é válido.' });
-  await runDb('UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?', [bcrypt.hashSync(password, 10), reset.user_id]);
-  await runDb('DELETE FROM password_reset_tokens WHERE token = ?', [token]);
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [resetRows] = await connection.execute(
+      'SELECT user_id FROM password_reset_tokens WHERE token = ? AND expires_at > CURRENT_TIMESTAMP FOR UPDATE',
+      [tokenHash]
+    );
+    if (!resetRows[0]) {
+      await connection.rollback();
+      return res.status(400).json({ error: 'Este link expirou ou não é válido.' });
+    }
+    await connection.execute(
+      'UPDATE users SET password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+      [bcrypt.hashSync(password, 10), resetRows[0].user_id]
+    );
+    await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [resetRows[0].user_id]);
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
   return res.json({ message: 'Senha redefinida com sucesso.' });
 });
 
 app.get('/api/auth/google/callback', async (req, res) => {
-  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !process.env.GOOGLE_REDIRECT_URI) return res.redirect('/auth?google_error=not_configured');
+  const stateCookie = String(req.headers.cookie || '')
+    .split(';')
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith('musicfy_google_state='))
+    ?.slice('musicfy_google_state='.length);
+  res.setHeader('Set-Cookie', 'musicfy_google_state=; Path=/api/auth/google/callback; HttpOnly; SameSite=Lax; Max-Age=0'
+    + (process.env.NODE_ENV === 'production' ? '; Secure' : ''));
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !process.env.GOOGLE_REDIRECT_URI || !process.env.APP_URL) {
+    return res.redirect(getAuthPageUrl({ google_error: 'not_configured' }, req));
+  }
   try {
+    const suppliedState = typeof req.query.state === 'string' ? req.query.state : '';
+    if (!stateCookie || !suppliedState
+      || !/^[a-f\d]{64}$/i.test(stateCookie)
+      || !/^[a-f\d]{64}$/i.test(suppliedState)
+      || !crypto.timingSafeEqual(Buffer.from(stateCookie), Buffer.from(suppliedState))) {
+      return res.redirect(getAuthPageUrl({ google_error: 'failed' }, req));
+    }
+    if (req.query.error || typeof req.query.code !== 'string') {
+      return res.redirect(getAuthPageUrl({ google_error: 'failed' }, req));
+    }
     const tokenResponse = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ code: String(req.query.code || ''), client_id: process.env.GOOGLE_CLIENT_ID, client_secret: process.env.GOOGLE_CLIENT_SECRET, redirect_uri: process.env.GOOGLE_REDIRECT_URI, grant_type: 'authorization_code' }) });
     const tokenData = await tokenResponse.json();
     if (!tokenResponse.ok || !tokenData.access_token) throw new Error('Google token exchange failed');
     const profileResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${tokenData.access_token}` } });
     const profile = await profileResponse.json();
-    if (!profileResponse.ok || !profile.email) throw new Error('Google profile unavailable');
-    let user = await getDb('SELECT * FROM users WHERE email = ?', [profile.email.toLowerCase()]);
+    if (!profileResponse.ok || !profile.email || (profile.email_verified !== true && profile.email_verified !== 'true')) {
+      throw new Error('Google profile unavailable or email not verified');
+    }
+    const email = profile.email.trim().toLowerCase();
+    let user = await getDb('SELECT * FROM users WHERE email = ?', [email]);
     if (!user) {
-      const base = (profile.email.split('@')[0] || 'musicfy').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) || 'musicfy';
+      const base = (email.split('@')[0] || 'musicfy').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) || 'musicfy';
       let username = base; let suffix = 1;
       while (await getDb('SELECT id FROM users WHERE username = ?', [username])) username = `${base}${suffix++}`;
-      const result = await runDb(`INSERT INTO users (username, full_name, email, password_hash, avatar_url, bio, \`role\`, is_approved) VALUES (?, ?, ?, ?, ?, ?, 'USER', 1)`, [username, profile.name || username, profile.email.toLowerCase(), bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), profile.picture || null, 'Conta criada com o Google.']);
+      const approvalSetting = await getDb(
+        'SELECT setting_value FROM app_settings WHERE setting_key = ?',
+        ['require_profile_approval']
+      );
+      if (!approvalSetting) throw new Error('Registration approval setting is missing.');
+      const isApproved = approvalSetting.setting_value === '1' ? 0 : 1;
+      const result = await runDb(`INSERT INTO users (username, full_name, email, password_hash, avatar_url, bio, \`role\`, is_approved) VALUES (?, ?, ?, ?, ?, ?, 'USER', ?)`, [username, profile.name || username, email, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), profile.picture || null, 'Conta criada com o Google.', isApproved]);
       user = await getDb('SELECT * FROM users WHERE id = ?', [result.id]);
     }
     const token = sendToken(user);
-    return res.redirect(`/auth?google_token=${encodeURIComponent(token)}`);
-  } catch (error) { console.error('Google OAuth failed:', error); return res.redirect('/auth?google_error=failed'); }
+    return res.redirect(`${getAuthPageUrl({}, req)}#google_token=${encodeURIComponent(token)}`);
+  } catch (error) {
+    console.error('Google OAuth failed:', error);
+    return res.redirect(getAuthPageUrl({ google_error: 'failed' }, req));
+  }
 });
 
 app.get('/api/auth/google', async (req, res) => {
-  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_REDIRECT_URI) return res.status(503).json({ error: 'Login com Google ainda não foi configurado pelo administrador.' });
-  const params = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: process.env.GOOGLE_REDIRECT_URI, response_type: 'code', scope: 'openid email profile', access_type: 'offline', prompt: 'select_account' });
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET || !process.env.GOOGLE_REDIRECT_URI || !process.env.APP_URL) {
+    return res.redirect(getAuthPageUrl({ google_error: 'not_configured' }, req));
+  }
+  const state = crypto.randomBytes(32).toString('hex');
+  res.setHeader('Set-Cookie', `musicfy_google_state=${state}; Path=/api/auth/google/callback; HttpOnly; SameSite=Lax; Max-Age=600`
+    + (process.env.NODE_ENV === 'production' ? '; Secure' : ''));
+  const params = new URLSearchParams({ client_id: process.env.GOOGLE_CLIENT_ID, redirect_uri: process.env.GOOGLE_REDIRECT_URI, response_type: 'code', scope: 'openid email profile', access_type: 'offline', prompt: 'select_account', state });
   return res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
 });
 
@@ -2296,7 +2455,7 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
   const userId = parsePositiveId(req.params.userId);
   if (!userId) return res.status(400).json({ error: 'Invalid user ID.' });
   const user = await getDb(
-    'SELECT id, username, full_name, avatar_url, banner_url, bio, created_at, is_approved FROM users WHERE id = ? AND is_suspended = 0',
+    'SELECT id, username, full_name, avatar_url, banner_url, favorite_track_id, bio, created_at, is_approved FROM users WHERE id = ? AND is_suspended = 0',
     [userId]
   );
   const canViewPendingProfile = (
@@ -2366,6 +2525,17 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
     WHERE f.user_id = ?
     ORDER BY f.created_at DESC
   `, [userId]);
+  const favoriteTrack = user.favorite_track_id
+    ? await getDb(`
+      SELECT t.id, t.title AS track_title, t.duration, t.youtube_url,
+        r.id AS release_id, r.title AS release_title, r.cover_url AS release_cover,
+        a.name AS artist_name
+      FROM tracks t
+      JOIN releases r ON r.id = t.release_id
+      JOIN artists a ON a.id = r.artist_id
+      WHERE t.id = ?
+    `, [user.favorite_track_id])
+    : null;
   const social = await getDb(`
     SELECT
       (SELECT COUNT(*) FROM user_follows WHERE followed_id = ?) AS followers,
@@ -2375,7 +2545,13 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
       ) AS is_following
   `, [userId, userId, req.user?.id || 0, userId]);
 
-  return res.json({ user: normalizePublicUser(user), reviews, playlists, favorites, social });
+  return res.json({
+    user: { ...normalizePublicUser(user), favorite_track: favoriteTrack },
+    reviews,
+    playlists,
+    favorites,
+    social,
+  });
 });
 
 app.put('/api/users/me', requireAuth, async (req, res) => {
@@ -2384,10 +2560,24 @@ app.put('/api/users/me', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Use URLs de imagem com até 512 caracteres ou carregue arquivos de imagem.' });
   }
 
-  await runDb(
-    `UPDATE users SET username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-    [username || '', full_name || '', bio || '', avatar_url || '', banner_url || '', req.user.id]
-  );
+  const hasFavoriteTrackId = Object.prototype.hasOwnProperty.call(req.body, 'favorite_track_id');
+  const favoriteTrackId = req.body.favorite_track_id === '' || req.body.favorite_track_id === null
+    ? null
+    : parsePositiveId(req.body.favorite_track_id);
+  if (hasFavoriteTrackId && req.body.favorite_track_id !== '' && req.body.favorite_track_id !== null && !favoriteTrackId) {
+    return res.status(400).json({ error: 'Selecione uma música válida.' });
+  }
+  if (favoriteTrackId && !await getDb('SELECT id FROM tracks WHERE id = ?', [favoriteTrackId])) {
+    return res.status(400).json({ error: 'A música selecionada não existe mais no catálogo.' });
+  }
+
+  const updateFields = hasFavoriteTrackId
+    ? 'username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?, favorite_track_id = ?'
+    : 'username = ?, full_name = ?, bio = ?, avatar_url = ?, banner_url = ?';
+  const updateValues = [username || '', full_name || '', bio || '', avatar_url || '', banner_url || ''];
+  if (hasFavoriteTrackId) updateValues.push(favoriteTrackId);
+  updateValues.push(req.user.id);
+  await runDb(`UPDATE users SET ${updateFields}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, updateValues);
   const user = await getDb('SELECT * FROM users WHERE id = ?', [req.user.id]);
   return res.json({ user: normalizeUser(user) });
 });
