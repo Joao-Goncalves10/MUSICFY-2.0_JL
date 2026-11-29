@@ -1231,9 +1231,7 @@ function HomePage() {
             onDeleted={handleReviewDeleted}
           />
         </ReviewExtraActions>
-        <Link to={`/releases/${review.release_id}`} className="home-review-open-link">
-          Abrir lançamento
-        </Link>
+        <ShareReviewButton review={review} user={user} />
       </footer>
       </article>
     </LazyMount>

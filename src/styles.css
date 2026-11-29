@@ -5509,8 +5509,7 @@ textarea {
     padding: 0.72rem 0.9rem;
   }
 
-  .account-name,
-  .logout-btn {
+  .account-name {
     display: none;
   }
 
