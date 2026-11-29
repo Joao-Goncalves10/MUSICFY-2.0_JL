@@ -11988,3 +11988,66 @@ body {
   border-color: rgba(232, 93, 117, 0.55);
   background: rgba(232, 93, 117, 0.2);
 }
+
+/* ==========================================================================
+   PADRONIZAÇÃO DE BOTÕES — reforço (sobrescreve definições duplicadas e
+   inconsistentes espalhadas pelo arquivo)
+   ========================================================================== */
+
+/* Ícones utilitários: mesmo realce sutil, sem elevação de CTA */
+.theme-toggle:hover,
+.notification-trigger:hover,
+.chat-nav-trigger:hover,
+.accent-clear:hover,
+.chat-back-button:hover,
+.password-toggle:hover {
+  background: var(--glass-soft);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+  box-shadow: none;
+}
+
+/* Fechar no release view também vira o ícone de fechar (padrão) */
+.release-view .close-lyrics-btn:hover {
+  transform: rotate(90deg);
+}
+
+/* Tema claro: mesmo comportamento por função */
+:root[data-theme="light"] .primary-btn:hover:not(:disabled),
+:root[data-theme="light"] .follow-btn:hover:not(:disabled),
+:root[data-theme="light"] .auth-submit:hover:not(:disabled),
+:root[data-theme="light"] .chat-send-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.12);
+}
+
+:root[data-theme="light"] .secondary-btn:hover:not(:disabled),
+:root[data-theme="light"] .google-login-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.1);
+}
+
+:root[data-theme="light"] .danger-btn:hover:not(:disabled) {
+  color: #851d36;
+  border-color: rgba(177, 48, 72, 0.36);
+  background: rgba(194, 55, 78, 0.14);
+  box-shadow: none;
+}
+
+:root[data-theme="light"] .close-btn:hover,
+:root[data-theme="light"] .close-lyrics-btn:hover,
+:root[data-theme="light"] .lyrics-viewer-close:hover,
+:root[data-theme="light"] .story-share-close:hover,
+:root[data-theme="light"] .review-modal .review-close-btn:hover {
+  transform: rotate(90deg);
+}
+
+:root[data-theme="light"] .review-like-btn:hover:not(:disabled),
+:root[data-theme="light"] .release-view .track-like-btn:hover {
+  transform: scale(1.06);
+  border-color: rgba(198, 64, 100, 0.24);
+  background: rgba(255, 115, 151, 0.1);
+  color: #c64064;
+  box-shadow: none;
+}

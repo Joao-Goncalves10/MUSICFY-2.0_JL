@@ -1737,7 +1737,7 @@ function ReviewLikeButton({ review, user, onChange }) {
         disabled={isSaving}
         onClick={toggleLike}
       >
-        {liked ? '♥ Curtido' : '♡ Curtir'} · {likeCount}
+        {liked ? '♥' : '♡'} · {likeCount}
       </button>
       {error && <span className="follow-error" role="alert">{error}</span>}
     </div>
