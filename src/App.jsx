@@ -527,6 +527,23 @@ function Navbar({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [isTopbarHidden, setIsTopbarHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      if (currentScrollY > lastScrollY.current && currentScrollY > 60) {
+        setIsTopbarHidden(true);
+      } else if (currentScrollY < lastScrollY.current) {
+        setIsTopbarHidden(false);
+      }
+      lastScrollY.current = currentScrollY > 0 ? currentScrollY : 0;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -555,7 +572,7 @@ function Navbar({ theme, onToggleTheme }) {
   }, [query]);
 
   return (
-    <header className={`topbar glass-panel${user?.is_suspended ? ' is-account-suspended' : ''}`}>
+    <header className={`topbar glass-panel${isTopbarHidden ? ' topbar-hidden' : ''}${user?.is_suspended ? ' is-account-suspended' : ''}`}>
       <div className="brand-wrap">
         <Link to="/" className="brand">MUSICFY</Link>
       </div>

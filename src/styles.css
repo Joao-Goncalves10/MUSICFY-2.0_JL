@@ -178,6 +178,14 @@ button:focus-visible {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(24px) saturate(145%);
   -webkit-backdrop-filter: blur(24px) saturate(145%);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+  will-change: transform;
+}
+
+.topbar-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
 }
 
 .brand-wrap {
@@ -7609,27 +7617,27 @@ textarea {
     position: fixed;
     top: auto;
     right: auto;
-    bottom: calc(12px + env(safe-area-inset-bottom));
+    bottom: calc(14px + env(safe-area-inset-bottom));
     left: 50%;
     z-index: 60;
-    width: min(620px, calc(100vw - 32px));
-    max-width: calc(100vw - 32px);
-    padding: 7px;
+    width: min(700px, calc(100vw - 36px));
+    max-width: none;
+    padding: 9px;
     overflow: visible;
     transform: translateX(-50%);
     border: 1px solid var(--line);
-    border-radius: 22px;
+    border-radius: 26px;
     background: var(--glass-strong);
-    box-shadow: 0 16px 42px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.1);
-    backdrop-filter: blur(24px) saturate(145%);
-    -webkit-backdrop-filter: blur(24px) saturate(145%);
+    box-shadow: 0 18px 46px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.12);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
   }
 
   .side-dock-links {
     display: flex;
     align-items: stretch;
     width: 100%;
-    gap: 3px;
+    gap: 5px;
   }
 
   .side-dock-link {
@@ -7637,31 +7645,36 @@ textarea {
     display: grid;
     justify-items: center;
     align-content: center;
-    gap: 4px;
+    gap: 5px;
     min-width: 0;
-    min-height: 56px;
-    padding: 5px 2px;
-    border-radius: 15px;
+    min-height: 60px;
+    padding: 6px 4px;
+    border-radius: 18px;
     color: var(--muted);
-    font-size: 0.62rem;
+    font-size: 0.64rem;
     line-height: 1.1;
     white-space: nowrap;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
   }
 
   .side-dock-link svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
   }
 
   .side-dock-link:hover {
     color: var(--text);
-    background: var(--glass-soft);
-    transform: none;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
   }
 
   .side-dock-link.is-active {
     color: var(--primary);
-    background: rgba(116, 224, 166, 0.12);
+    background: linear-gradient(135deg, rgba(116, 224, 166, 0.2), rgba(116, 224, 166, 0.08));
+    border-color: rgba(116, 224, 166, 0.3);
+    box-shadow: 0 2px 8px rgba(116, 224, 166, 0.18);
   }
 
   .page-shell {
@@ -7747,27 +7760,62 @@ textarea {
   }
 
   .side-dock {
-    bottom: calc(8px + env(safe-area-inset-bottom));
-    width: calc(100vw - 20px);
-    max-width: 500px;
-    padding: 5px;
-    border-radius: 19px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    left: 50%;
+    width: min(560px, calc(100vw - 24px));
+    max-width: none;
+    padding: 8px;
+    transform: translateX(-50%);
+    border-radius: 24px;
+    background: var(--glass-strong);
+    border: 1px solid var(--line);
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
   }
 
   .side-dock-links {
-    gap: 1px;
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    gap: 6px;
   }
 
   .side-dock-link {
-    min-height: 52px;
-    gap: 3px;
-    padding: 4px 1px;
-    font-size: clamp(0.52rem, 2.2vw, 0.62rem);
+    flex: 1 1 0;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 58px;
+    padding: 6px 4px;
+    border-radius: 16px;
+    color: var(--muted);
+    font-size: clamp(0.58rem, 2.4vw, 0.66rem);
+    line-height: 1.1;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+    border: 1px solid transparent;
   }
 
   .side-dock-link svg {
-    width: 19px;
-    height: 19px;
+    width: 22px;
+    height: 22px;
+  }
+
+  .side-dock-link:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+    transform: translateY(-1px);
+  }
+
+  .side-dock-link.is-active {
+    color: var(--primary);
+    background: linear-gradient(135deg, rgba(116, 224, 166, 0.2), rgba(116, 224, 166, 0.08));
+    border-color: rgba(116, 224, 166, 0.3);
+    box-shadow: 0 2px 8px rgba(116, 224, 166, 0.18);
   }
 
   .page-shell {
@@ -7887,11 +7935,19 @@ textarea {
   }
 
   .side-dock {
-    width: calc(100vw - 24px);
+    width: calc(100vw - 32px);
+    padding: 6px;
+    border-radius: 22px;
   }
 
   .side-dock-link {
-    font-size: 0.5rem;
+    min-height: 54px;
+    font-size: 0.55rem;
+  }
+
+  .side-dock-link svg {
+    width: 20px;
+    height: 20px;
   }
 }
 
@@ -11280,37 +11336,65 @@ body {
     flex-direction: column;
     align-items: stretch;
     gap: 10px;
-    padding: 10px;
-    border-radius: 18px;
+    padding: 12px;
+    border-radius: 20px;
+    background: var(--glass-soft);
+    border: 1px solid var(--line);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   }
 
   .profile-page .profile-toolbar .profile-tabs {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
     flex: none;
     width: 100%;
-    gap: 8px;
-    max-width: 100%;
-    overflow-x: visible;
-    flex-wrap: wrap;
-    padding-bottom: 0;
+    gap: 4px;
+    background: rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    padding: 4px;
   }
 
   .profile-page .profile-toolbar .profile-tabs button {
-    flex: none;
-    width: 100%;
+    flex: 1;
     justify-content: center;
     text-align: center;
-    padding: 0.6rem 0.5rem;
-    font-size: 0.82rem;
+    padding: 0.72rem 0.5rem;
+    font-size: 0.78rem;
+    font-weight: 700;
     white-space: nowrap;
+    border-radius: 10px;
+    border: none;
+    color: color-mix(in srgb, var(--text) 75%, transparent);
+    background: transparent;
+    transition: all 0.2s ease;
+  }
+
+  .profile-page .profile-toolbar .profile-tabs button:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text);
+  }
+
+  .profile-page .profile-toolbar .profile-tabs button.is-active {
+    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    color: #fff;
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 45%, transparent);
   }
 
   .profile-page .profile-toolbar > .secondary-btn {
-    align-self: stretch;
     width: 100%;
     justify-content: center;
     margin: 0;
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    font-weight: 700;
+    background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+    color: #fff;
+    border: none;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+
+  .profile-page .profile-toolbar > .secondary-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 50%, transparent);
   }
 }
 
