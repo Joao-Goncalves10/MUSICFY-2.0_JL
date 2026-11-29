@@ -3560,23 +3560,21 @@ textarea {
 }
 
 .profile-tabs button {
-  background: rgba(255,255,255,0.15);
-  border: 1px solid rgba(255,255,255,0.3);
-  color: var(--text);
+  min-height: 38px;
+  border: 0;
   border-radius: 999px;
-  padding: 0.7rem 1rem;
-  font-weight: 700;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 800;
+  font: inherit;
   cursor: pointer;
   transition: all 0.2s ease;
 }
 
-.profile-tabs button:hover {
-  transform: translateY(-1px);
-}
-
 .profile-tabs button.is-active {
-  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  background: linear-gradient(135deg, #6cff92, #006bff);
   color: #fff;
+  box-shadow: 0 8px 20px #258beb44;
 }
 
 .summary-card,
@@ -9900,7 +9898,6 @@ textarea {
 :root[data-theme="light"] .secondary-btn,
 :root[data-theme="light"] .ghost-btn,
 :root[data-theme="light"] .close-btn,
-:root[data-theme="light"] .profile-tabs button:not(.is-active),
 :root[data-theme="light"] .auth-toggle button:not(.active) {
   color: var(--text);
   border-color: var(--control-border);
@@ -9908,7 +9905,12 @@ textarea {
   box-shadow: 0 3px 10px rgba(35,57,78,0.06);
 }
 
-:root[data-theme="light"] .profile-tabs button.is-active,
+:root[data-theme="light"] .profile-tabs button:not(.is-active) {
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+}
+
 :root[data-theme="light"] .auth-toggle button.active,
 :root[data-theme="light"] .auth-toggle button.active:hover {
   color: #fff;
@@ -9917,11 +9919,16 @@ textarea {
   box-shadow: 0 5px 14px rgba(35,105,71,0.2);
 }
 
+:root[data-theme="light"] .profile-tabs button.is-active {
+  color: #fff;
+  background: linear-gradient(135deg, #3679c9, #6558b8);
+  box-shadow: 0 5px 14px rgba(64,91,170,0.2);
+}
+
 :root[data-theme="light"] .primary-btn:hover,
 :root[data-theme="light"] .secondary-btn:hover,
 :root[data-theme="light"] .ghost-btn:hover,
-:root[data-theme="light"] .close-btn:hover,
-:root[data-theme="light"] .profile-tabs button:not(.is-active):hover {
+:root[data-theme="light"] .close-btn:hover {
   border-color: rgba(44,128,92,0.34);
   filter: brightness(0.98);
 }
@@ -11374,11 +11381,11 @@ body {
     text-align: center;
     padding: 0.72rem 0.5rem;
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 800;
     white-space: nowrap;
-    border-radius: 10px;
+    border-radius: 999px;
     border: none;
-    color: color-mix(in srgb, var(--text) 75%, transparent);
+    color: var(--muted);
     background: transparent;
     transition: all 0.2s ease;
   }
@@ -11389,9 +11396,9 @@ body {
   }
 
   .profile-page .profile-toolbar .profile-tabs button.is-active {
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
+    background: linear-gradient(135deg, #6cff92, #006bff);
     color: #fff;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--primary) 45%, transparent);
+    box-shadow: 0 8px 20px #258beb44;
   }
 
   .profile-page .profile-toolbar > .secondary-btn {
