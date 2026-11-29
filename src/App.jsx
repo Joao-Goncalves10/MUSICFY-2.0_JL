@@ -1088,23 +1088,23 @@ function HomePage() {
             <h1>Seu feed</h1>
             <p>{user ? (feedMode === 'following' ? 'Resenhas de quem você segue.' : 'Todas as resenhas da comunidade.') : 'Descubra o que as pessoas estão ouvindo.'}</p>
           </div>
-          <Link to={user ? '/social' : '/auth'} className="home-network-link">
+          {/* <Link to={user ? '/social' : '/auth'} className="home-network-link">
             {user ? 'Encontrar pessoas' : 'Entrar'}
             <span aria-hidden="true">↗</span>
-          </Link>
+          </Link> */}
         </header>
 
-        <Link to="/explore" className="home-review-prompt glass-panel">
+        {/* <Link to="/explore" className="home-review-prompt glass-panel">
           <span className="home-review-prompt-icon" aria-hidden="true">✎</span>
           <span>
             <strong>O que você achou do último álbum que ouviu?</strong>
             <small>Escolha um lançamento e publique sua resenha</small>
           </span>
           <span className="home-review-prompt-arrow" aria-hidden="true">↗</span>
-        </Link>
+        </Link> */}
 
         <section className="home-social-feed" aria-labelledby="home-feed-title">
-          <div className="home-feed-section-heading">
+          {/* <div className="home-feed-section-heading">
             <div>
               <p className="eyebrow">Comunidade musical</p>
               <h2 id="home-feed-title">Resenhas</h2>
@@ -1116,7 +1116,7 @@ function HomePage() {
                 : `${visibleReviews.length} de ${selectedFeedReviews.length} resenhas`}
             </span>
           )}
-          </div>
+          </div> */}
 
           <div className="listing-filters home-feed-filters">
             <input
