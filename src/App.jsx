@@ -3224,7 +3224,7 @@ function ArtistDetailPage() {
         </a>
         <ArtistFollowButton artistId={artistData.artist.id} />
         {user?.role === 'ADMIN' && (
-          <Link to={`/admin?editArtist=${artistData.artist.id}`} className="secondary-btn compact-btn edit-release-action">
+          <Link to={`/admin?editArtist=${artistData.artist.id}`} className="theme-toggle edit-release-action">
             Editar perfil
           </Link>
         )}
@@ -4823,7 +4823,7 @@ function ProfilePage() {
           <button type="button" role="tab" aria-selected={activeTab === 'favorites'} className={activeTab === 'favorites' ? 'is-active' : ''} onClick={() => setActiveTab('favorites')}>Curtidas</button>
         </div>
         {canManageProfile && (
-          <button type="button" className="secondary-btn" onClick={() => setIsEditing((value) => !value)}>
+          <button type="button" className="theme-toggle profile-edit-btn" onClick={() => setIsEditing((value) => !value)}>
             {isEditing ? 'Cancelar' : 'Editar perfil'}
           </button>
         )}
