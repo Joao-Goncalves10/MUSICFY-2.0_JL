@@ -172,7 +172,7 @@ button:focus-visible {
   position: sticky;
   top: 14px;
   z-index: 20;
-  background: rgba(15, 20, 27, 0.78);
+  background: rgb(15, 20, 27);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 22px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -11882,4 +11882,109 @@ body {
     padding: 8px 13px;
     font-size: 0.76rem;
   }
+}
+
+/* ==========================================================================
+   PADRONIZAÇÃO DE BOTÕES
+   Um mesmo comportamento de hover por função, aplicado a todo o site:
+   Primário   -> elevação + sombra
+   Secundário -> elevação leve + borda de destaque
+   Terciário  -> realce de fundo/cor, sem elevação
+   Fechar     -> giro de 90° + realce
+   Curtir     -> realce rosa
+   ========================================================================== */
+
+/* Tempo de transição único para botões e links com aparência de botão */
+.login-pill,
+.home-featured-cta,
+.follow-btn,
+.track-link-btn,
+.track-compact-btn,
+.auth-submit,
+.google-login-btn,
+.auth-text-button,
+.chat-send-button,
+.chat-attach-button,
+.chat-back-button,
+.accent-clear,
+.close-lyrics-btn,
+.lyrics-viewer-close,
+.notification-mark-all,
+.notification-invite-actions button,
+.story-share-close,
+.story-theme-pill,
+.review-options-toggle {
+  transition:
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    filter 180ms ease;
+}
+
+/* Primário: mesma elevação e sombra em todos os CTAs */
+.login-pill:hover,
+.home-featured-cta:hover,
+.primary-btn:hover:not(:disabled),
+.follow-btn:hover:not(:disabled),
+.auth-submit:hover:not(:disabled),
+.chat-send-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.2);
+}
+
+/* "Seguindo" vira ação secundária: sem sombra de CTA */
+.follow-btn.is-following:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
+  box-shadow: none;
+}
+
+/* Secundário: elevação leve + borda de destaque */
+.secondary-btn:hover:not(:disabled),
+.google-login-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
+}
+
+/* Terciário/texto: apenas realce, sem elevação */
+.auth-text-button:hover,
+.accent-clear:hover,
+.chat-back-button:hover,
+.notification-mark-all:hover {
+  background: var(--glass-soft);
+  color: var(--text);
+  box-shadow: none;
+}
+
+/* Fechar: todos giram 90° no hover */
+.close-btn:hover,
+.close-lyrics-btn:hover,
+.lyrics-viewer-close:hover,
+.story-share-close:hover,
+.review-modal .review-close-btn:hover {
+  transform: rotate(90deg);
+}
+
+/* Curtir: mesmo realce rosa para resenhas e faixas */
+.review-like-btn:hover:not(:disabled),
+.release-view .track-like-btn:hover {
+  transform: scale(1.06);
+  border-color: rgba(255, 107, 145, 0.36);
+  background: rgba(255, 107, 145, 0.1);
+  color: #ff6b91;
+  box-shadow: none;
+}
+
+/* Aceitar/recusar convite: mesmo realce dos CTAs primário e de perigo */
+.notification-invite-accept:hover {
+  border-color: rgba(116, 224, 166, 0.6);
+  background: rgba(116, 224, 166, 0.28);
+}
+
+.notification-invite-decline:hover {
+  border-color: rgba(232, 93, 117, 0.55);
+  background: rgba(232, 93, 117, 0.2);
 }
