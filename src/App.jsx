@@ -1222,15 +1222,17 @@ function HomePage() {
           user={user}
           onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
         />
-        <ReviewExtraActions>
-          <ReviewOwnerActions
-            review={review}
-            user={user}
-            onUpdated={handleReviewUpdated}
-            onDeleted={handleReviewDeleted}
-          />
-        </ReviewExtraActions>
         <ShareReviewButton review={review} user={user} />
+        {user && Number(user.id) === Number(review.user_id) && (
+          <ReviewExtraActions>
+            <ReviewOwnerActions
+              review={review}
+              user={user}
+              onUpdated={handleReviewUpdated}
+              onDeleted={handleReviewDeleted}
+            />
+          </ReviewExtraActions>
+        )}
       </footer>
       </article>
     </LazyMount>
