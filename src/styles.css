@@ -737,10 +737,10 @@ select option:checked {
   white-space: nowrap;
 }
 
-.topbar-account .logout-btn:hover {
+/* .topbar-account .logout-btn:hover {
   border-color: var(--primary);
   background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
-}
+} */
 
 .logout-btn,
 .primary-btn,
