@@ -5560,7 +5560,11 @@ function AuthPage() {
     const fragmentParams = new URLSearchParams(window.location.hash.slice(1));
     const googleToken = fragmentParams.get('google_token');
     const hasGoogleError = authSearchParams.has('google_error');
-    if (hasGoogleError) setError('Não foi possível configurar ou concluir o login com Google.');
+    if (hasGoogleError) {
+      setError(authSearchParams.get('google_error') === 'not_configured'
+        ? 'O login com Google ainda não está configurado no servidor.'
+        : 'Não foi possível concluir o login com Google.');
+    }
     if (googleToken) {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     }
