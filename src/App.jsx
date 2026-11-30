@@ -2188,6 +2188,15 @@ function ShareActionIcon() {
   );
 }
 
+function EditActionIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="M13.5 6.5 17.5 10.5" />
+    </svg>
+  );
+}
+
 function ShareReviewButton({ review, user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [shareMode, setShareMode] = useState('external');

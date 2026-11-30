@@ -6281,6 +6281,14 @@ textarea {
   width: 48px;
   padding-inline: 0;
 }
+.release-view .release-detail .action-row > .secondary-btn.edit-release-action {
+  width: 48px;
+  padding-inline: 0;
+}
+.release-view .release-detail .action-row > .danger-btn {
+  height: 48px;
+  padding-block: 0;
+}
 
 .release-view .track-text-block strong,
 .release-view .track-number,
@@ -12586,6 +12594,11 @@ body {
   }
 
   .release-view .release-detail .action-row > .share-action-btn {
+    width: 48px;
+    justify-self: center;
+  }
+
+  .release-view .release-detail .action-row > .secondary-btn.edit-release-action {
     width: 48px;
     justify-self: center;
   }
