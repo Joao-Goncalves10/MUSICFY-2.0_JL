@@ -224,6 +224,19 @@ CREATE TABLE IF NOT EXISTS reviews (
   CONSTRAINT fk_reviews_release FOREIGN KEY (release_id) REFERENCES releases(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS track_ratings (
+  review_id BIGINT UNSIGNED NOT NULL,
+  track_id BIGINT UNSIGNED NOT NULL,
+  rating TINYINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (review_id, track_id),
+  KEY idx_track_ratings_track_id (track_id),
+  CONSTRAINT chk_track_ratings_rating CHECK (rating BETWEEN 0 AND 10),
+  CONSTRAINT fk_track_ratings_review FOREIGN KEY (review_id) REFERENCES reviews(id) ON DELETE CASCADE,
+  CONSTRAINT fk_track_ratings_track FOREIGN KEY (track_id) REFERENCES tracks(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS review_media (
   review_id BIGINT UNSIGNED NOT NULL,
   gif_url VARCHAR(512) NOT NULL,

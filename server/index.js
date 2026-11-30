@@ -1761,7 +1761,21 @@ app.get('/api/releases/:id', async (req, res) => {
     }
   }
 
-  const tracks = await allDb('SELECT * FROM tracks WHERE release_id = ? ORDER BY track_number ASC', [req.params.id]);
+  const tracks = await allDb(`
+    SELECT t.*, ratings.avg_rating AS track_rating_avg,
+      COALESCE(ratings.rating_count, 0) AS track_rating_count
+    FROM tracks t
+    LEFT JOIN (
+      SELECT tr.track_id, ROUND(AVG(tr.rating), 1) AS avg_rating, COUNT(*) AS rating_count
+      FROM track_ratings tr
+      JOIN reviews rv ON rv.id = tr.review_id
+      JOIN users u ON u.id = rv.user_id
+      WHERE u.is_suspended = 0
+      GROUP BY tr.track_id
+    ) ratings ON ratings.track_id = t.id
+    WHERE t.release_id = ?
+    ORDER BY t.track_number ASC
+  `, [req.params.id]);
   const trackIds = tracks.map((track) => track.id);
   let trackTexts = [];
   let trackLinks = [];
@@ -1800,7 +1814,27 @@ app.get('/api/releases/:id', async (req, res) => {
     ORDER BY rv.created_at DESC
   `, [currentUserId || 0, req.params.id]);
 
-  return res.json({ release: resultRelease, tracks: enrichedTracks, reviews });
+  const reviewTrackRatings = await allDb(`
+    SELECT tr.review_id, tr.track_id, tr.rating, t.title, t.track_number
+    FROM track_ratings tr
+    JOIN tracks t ON t.id = tr.track_id
+    JOIN reviews rv ON rv.id = tr.review_id
+    WHERE rv.release_id = ?
+    ORDER BY tr.review_id ASC, tr.rating DESC, t.track_number ASC
+  `, [req.params.id]);
+  const ratingsByReviewId = new Map();
+  for (const trackRating of reviewTrackRatings) {
+    const key = String(trackRating.review_id);
+    const ratings = ratingsByReviewId.get(key) || [];
+    ratings.push(trackRating);
+    ratingsByReviewId.set(key, ratings);
+  }
+  const reviewsWithTrackRatings = reviews.map((review) => ({
+    ...review,
+    track_ratings: ratingsByReviewId.get(String(review.id)) || [],
+  }));
+
+  return res.json({ release: resultRelease, tracks: enrichedTracks, reviews: reviewsWithTrackRatings });
 });
 
 app.post('/api/releases', requireAuth, requireAdmin, async (req, res) => {
@@ -2045,26 +2079,101 @@ app.post('/api/reviews', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'Reviews can contain at most 300 characters.' });
   }
 
+  const hasTrackRatings = Object.prototype.hasOwnProperty.call(req.body, 'track_ratings');
+  if (hasTrackRatings && (!Array.isArray(req.body.track_ratings) || req.body.track_ratings.length > 200)) {
+    return res.status(400).json({ error: 'Track ratings must be an array of at most 200 items.' });
+  }
+  const trackRatings = [];
+  const ratedTrackIds = new Set();
+  for (const trackRating of hasTrackRatings ? req.body.track_ratings : []) {
+    const trackId = parsePositiveId(trackRating?.track_id);
+    const rawTrackRating = trackRating?.rating;
+    const parsedTrackRating = Number(rawTrackRating);
+    if (
+      !trackId
+      || (typeof rawTrackRating !== 'number' && typeof rawTrackRating !== 'string')
+      || (typeof rawTrackRating === 'string' && !rawTrackRating.trim())
+      || !Number.isInteger(parsedTrackRating)
+      || parsedTrackRating < 0
+      || parsedTrackRating > 10
+      || ratedTrackIds.has(trackId)
+    ) {
+      return res.status(400).json({ error: 'Each track rating must contain a unique track ID and a score from 0 to 10.' });
+    }
+    ratedTrackIds.add(trackId);
+    trackRatings.push({ trackId, rating: parsedTrackRating });
+  }
+
+  const releaseExists = await getDb('SELECT id FROM releases WHERE id = ?', [releaseId]);
+  if (!releaseExists) return res.status(404).json({ error: 'Release not found.' });
+  if (trackRatings.length) {
+    const trackIdPlaceholders = trackRatings.map(() => '?').join(', ');
+    const releaseTracks = await allDb(
+      `SELECT id FROM tracks WHERE release_id = ? AND id IN (${trackIdPlaceholders})`,
+      [releaseId, ...trackRatings.map((item) => item.trackId)]
+    );
+    if (releaseTracks.length !== trackRatings.length) {
+      return res.status(400).json({ error: 'Every track rating must reference a track from this release.' });
+    }
+  }
+
   const hasGifUrl = Object.prototype.hasOwnProperty.call(req.body, 'gif_url');
   const reviewGif = hasGifUrl ? await validateReviewGifUrl(gif_url) : { valid: true, url: null };
   if (!reviewGif.valid) {
     return res.status(400).json({ error: 'Attach a valid GIF URL or upload a GIF file.' });
   }
 
-  const existing = await getDb('SELECT id FROM reviews WHERE user_id = ? AND release_id = ?', [req.user.id, releaseId]);
-  if (existing) {
-    await runDb(`UPDATE reviews SET rating = ?, review_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [parsedRating, reviewText, existing.id]);
-    if (hasGifUrl) await saveReviewGif(existing.id, reviewGif.url);
-    return res.json({ message: 'Review updated.', reviewId: existing.id });
+  const connection = await db.getConnection();
+  let reviewId;
+  let isNewReview = false;
+  try {
+    await connection.beginTransaction();
+    const [existingReviews] = await connection.execute(
+      'SELECT id FROM reviews WHERE user_id = ? AND release_id = ? FOR UPDATE',
+      [req.user.id, releaseId]
+    );
+    if (existingReviews[0]) {
+      reviewId = Number(existingReviews[0].id);
+      await connection.execute(
+        'UPDATE reviews SET rating = ?, review_text = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+        [parsedRating, reviewText, reviewId]
+      );
+    } else {
+      const [result] = await connection.execute(
+        'INSERT INTO reviews (user_id, release_id, rating, review_text) VALUES (?, ?, ?, ?)',
+        [req.user.id, releaseId, parsedRating, reviewText]
+      );
+      reviewId = Number(result.insertId);
+      isNewReview = true;
+    }
+
+    if (hasTrackRatings) {
+      await connection.execute('DELETE FROM track_ratings WHERE review_id = ?', [reviewId]);
+      if (trackRatings.length) {
+        const values = trackRatings.map(() => '(?, ?, ?)').join(', ');
+        await connection.execute(
+          `INSERT INTO track_ratings (review_id, track_id, rating) VALUES ${values}`,
+          trackRatings.flatMap((item) => [reviewId, item.trackId, item.rating])
+        );
+      }
+    }
+    await connection.commit();
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back review update:', rollbackError);
+    }
+    throw error;
+  } finally {
+    connection.release();
   }
+  if (hasGifUrl) await saveReviewGif(reviewId, reviewGif.url);
 
-  const review = await runDb(
-    `INSERT INTO reviews (user_id, release_id, rating, review_text) VALUES (?, ?, ?, ?)`,
-    [req.user.id, releaseId, parsedRating, reviewText]
-  );
-  if (hasGifUrl) await saveReviewGif(review.id, reviewGif.url);
-
-  return res.status(201).json({ message: 'Review created.', reviewId: review.id });
+  return res.status(isNewReview ? 201 : 200).json({
+    message: isNewReview ? 'Review created.' : 'Review updated.',
+    reviewId,
+  });
 });
 
 app.get('/api/reviews/:id/share-preview', requireAuth, async (req, res) => {
@@ -2657,6 +2766,30 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
     ORDER BY rv.created_at DESC
   `, [req.user?.id || 0, userId]);
 
+  const reviewIds = reviews.map((review) => review.id);
+  let profileTrackRatings = [];
+  if (reviewIds.length) {
+    const placeholders = reviewIds.map(() => '?').join(', ');
+    profileTrackRatings = await allDb(`
+      SELECT tr.review_id, tr.track_id, tr.rating, t.title, t.track_number
+      FROM track_ratings tr
+      JOIN tracks t ON t.id = tr.track_id
+      WHERE tr.review_id IN (${placeholders})
+      ORDER BY tr.review_id ASC, tr.rating DESC, t.track_number ASC
+    `, reviewIds);
+  }
+  const ratingsByReviewId = new Map();
+  for (const trackRating of profileTrackRatings) {
+    const key = String(trackRating.review_id);
+    const ratings = ratingsByReviewId.get(key) || [];
+    ratings.push(trackRating);
+    ratingsByReviewId.set(key, ratings);
+  }
+  const reviewsWithTrackRatings = reviews.map((review) => ({
+    ...review,
+    track_ratings: ratingsByReviewId.get(String(review.id)) || [],
+  }));
+
   const playlists = await allDb(`
     SELECT p.*, (
       SELECT COUNT(*)
@@ -2723,7 +2856,7 @@ app.get('/api/profile/:userId', optionalAuth, async (req, res) => {
 
   return res.json({
     user: { ...normalizePublicUser(user), favorite_track: favoriteTrack },
-    reviews,
+    reviews: reviewsWithTrackRatings,
     playlists,
     favorites,
     social,

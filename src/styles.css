@@ -12485,3 +12485,329 @@ body {
   color: #c64064;
   box-shadow: none;
 }
+
+.review-track-ratings {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass-soft);
+}
+
+.review-track-ratings > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 15px;
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.review-track-ratings > summary::-webkit-details-marker,
+.track-options > summary::-webkit-details-marker {
+  display: none;
+}
+
+.review-track-ratings > summary::after {
+  content: '+';
+  margin-left: auto;
+  color: var(--primary);
+  font-size: 1.15rem;
+}
+
+.review-track-ratings[open] > summary::after {
+  content: '−';
+}
+
+.review-track-ratings > summary span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.review-track-rating-list {
+  display: grid;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 4px 15px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.review-track-rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-track-rating-row:last-child {
+  border-bottom: 0;
+}
+
+.review-track-rating-row > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.review-track-rating-row small {
+  color: var(--muted);
+  font-size: 0.68rem;
+}
+
+.review-track-rating-row strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.84rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-track-rating-row select {
+  width: 128px;
+  flex: 0 0 128px;
+  padding: 8px 10px;
+  color: var(--text);
+  background: var(--glass-strong);
+}
+
+.profile-track-ranking {
+  display: grid;
+  gap: 8px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass-soft);
+}
+
+.profile-track-ranking > strong {
+  color: var(--text);
+  font-size: 0.76rem;
+}
+
+.profile-track-ranking ol {
+  display: grid;
+  gap: 5px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-track-ranking li {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-track-rank-position {
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.profile-track-rank-title {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-track-ranking .rating-badge {
+  width: 32px;
+  height: 32px;
+  font-size: 0.72rem;
+}
+
+.release-view .track-item {
+  position: relative;
+  border-color: color-mix(in srgb, var(--release-accent, #2563eb) 24%, var(--line));
+  background:
+    linear-gradient(125deg, color-mix(in srgb, var(--release-accent, #2563eb) 10%, var(--glass)), var(--glass-soft));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 30px rgba(0, 0, 0, 0.12);
+}
+
+.release-view .track-item:focus-within {
+  z-index: 3;
+}
+
+.release-view .track-row-main {
+  grid-template-columns: 38px minmax(0, 1fr) auto auto;
+  gap: 12px;
+}
+
+.release-view .track-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.release-view .track-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--glass-soft);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
+}
+
+.release-view .track-action-icon:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--release-accent, #2563eb) 48%, var(--line));
+  background: color-mix(in srgb, var(--release-accent, #2563eb) 14%, var(--glass-soft));
+}
+
+.release-view .track-action-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.release-view .track-like-btn {
+  border-color: var(--line);
+  background: var(--glass-soft);
+}
+
+.release-view .track-share-btn:hover {
+  color: var(--primary);
+}
+
+.release-view .track-options {
+  position: relative;
+  display: inline-flex;
+}
+
+.release-view .track-options > summary {
+  list-style: none;
+}
+
+.release-view .track-options-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 5;
+  display: grid;
+  width: max-content;
+  min-width: 180px;
+  max-width: min(240px, 72vw);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass-strong);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.release-view .track-options-popover button,
+.release-view .track-options-popover a {
+  display: block;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.release-view .track-options-popover button:hover:not(:disabled),
+.release-view .track-options-popover a:hover {
+  background: var(--glass-soft);
+}
+
+.release-view .track-options-popover button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.track-rating-summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.track-rating-summary .rating-badge,
+.track-rating-empty {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  font-size: 0.76rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-rating-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--muted);
+}
+
+.track-rating-summary small {
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+@media (max-width: 900px) {
+  .release-view .track-row-main {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+  }
+
+  .release-view .track-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    width: 100%;
+    margin: 2px 0 0;
+  }
+
+  .release-view .track-rating-summary {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+}
+
+@media (max-width: 760px) {
+  .release-view .track-row-main {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .release-view .track-actions {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: flex-start;
+    width: 100%;
+    margin: 2px 0 0;
+  }
+
+  .release-view .track-item .track-actions > * {
+    flex: 0 0 auto;
+  }
+
+  .release-view .track-rating-summary {
+    grid-column: 2;
+    grid-row: 3;
+    justify-self: end;
+  }
+}
