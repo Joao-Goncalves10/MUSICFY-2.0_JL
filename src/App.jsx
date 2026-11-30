@@ -4298,7 +4298,7 @@ function ReleaseDetailPage() {
     const options = event.currentTarget;
     const menu = options.querySelector('.track-options-popover');
     if (!menu) return;
-    if (!options.open || window.innerWidth > 760) {
+    if (!options.open) {
       ['top', 'bottom', 'left', 'right', 'max-height', 'max-width'].forEach((property) => {
         menu.style.removeProperty(property);
       });
@@ -4308,7 +4308,7 @@ function ReleaseDetailPage() {
     const viewportHeight = window.visualViewport?.height || window.innerHeight;
     const viewportWidth = window.visualViewport?.width || window.innerWidth;
     menu.style.maxHeight = `${Math.max(0, viewportHeight - 24)}px`;
-    menu.style.maxWidth = `${Math.max(0, Math.min(240, viewportWidth - 24))}px`;
+    menu.style.maxWidth = `${Math.max(0, Math.min(280, viewportWidth - 24))}px`;
     requestAnimationFrame(() => {
       if (!options.open) return;
       const summary = options.querySelector('summary');
@@ -4324,7 +4324,8 @@ function ReleaseDetailPage() {
       const maxTop = Math.max(12, viewportHeight - menuRect.height - 12);
       const viewportTop = Math.min(Math.max(12, desiredTop), maxTop);
       const maxLeft = Math.max(12, viewportWidth - menuRect.width - 12);
-      const viewportLeft = Math.min(Math.max(12, anchorRect.left), maxLeft);
+      const desiredLeft = anchorRect.right - menuRect.width;
+      const viewportLeft = Math.min(Math.max(12, desiredLeft), maxLeft);
 
       menu.style.top = `${viewportTop - optionsRect.top}px`;
       menu.style.bottom = 'auto';

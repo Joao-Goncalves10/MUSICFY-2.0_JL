@@ -13749,3 +13749,67 @@ body {
     z-index: 1000;
   }
 }
+
+
+/* Open track menus must escape the stacking context created by each glass card. */
+.release-view .track-item {
+  overflow: visible;
+}
+
+.release-view .track-item:has(.track-options[open]) {
+  position: relative;
+  z-index: 30;
+}
+
+.release-view .track-options[open] {
+  position: relative;
+  z-index: 31;
+}
+
+.release-view .track-options-popover {
+  z-index: 40;
+  min-width: 216px;
+  padding: 7px;
+  border-color: color-mix(in srgb, var(--release-accent, var(--primary)) 34%, var(--line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--glass-strong) 94%, var(--release-accent, var(--primary)) 6%);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, .3), 0 0 0 1px rgba(255,255,255,.06) inset;
+  isolation: isolate;
+}
+
+.release-view .track-options-popover::before {
+  content: "Ações da faixa";
+  display: block;
+  padding: 7px 9px 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: .66rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.release-view .track-options-popover button,
+.release-view .track-options-popover a {
+  min-height: 40px;
+  justify-content: flex-start;
+  padding: 9px 10px;
+  border-radius: 10px;
+  font-size: .78rem;
+  text-align: left;
+  transition: background .16s ease, color .16s ease, transform .16s ease;
+}
+
+.release-view .track-options-popover button:hover:not(:disabled),
+.release-view .track-options-popover a:hover {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
+  transform: translateX(2px);
+}
+
+@media (max-width: 760px) {
+  .release-view .track-options-popover {
+    min-width: min(280px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+  }
+}
