@@ -493,8 +493,8 @@ app.get('/api/admin/lyrics/search', requireAuth, requireAdmin, async (req, res) 
 
 app.post('/api/admin/lyrics/translate', requireAuth, requireAdmin, async (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  if (!text || text.length > 15000) {
-    return res.status(400).json({ error: 'Informe a letra para traduzir, com até 15000 caracteres.' });
+  if (!text) {
+    return res.status(400).json({ error: 'Informe a letra para traduzir.' });
   }
 
   const requestedSource = typeof req.body?.source === 'string' ? req.body.source.trim().toLowerCase() : '';
