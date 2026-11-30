@@ -29,7 +29,7 @@ This combination keeps the project lightweight while still providing a real pers
 - Public user profiles with profile discovery, follow/unfollow, and follower/following lists
 - Private user-to-user chats with unread message badges, image/GIF attachments, and shareable review cards
 - Artist follows and in-app notifications for new followers, review likes, and new releases from followed artists or pre-saved releases
-- User profile page with reviews, playlists, favorite tracks, and a featured favorite song on the profile banner
+- User profile page with reviews, playlists, favorite tracks, and a playable favorite song on the profile banner when a YouTube video is linked in the catalog
 - Playlists with public detail pages, custom descriptions and covers, track add/remove/reordering, and owner-only edit/delete controls
 - Track favorites
 - Pre-save flow and notification model

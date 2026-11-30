@@ -4723,6 +4723,7 @@ function ProfilePage() {
   const [favoriteTrackQuery, setFavoriteTrackQuery] = useState('');
   const [favoriteTrackResults, setFavoriteTrackResults] = useState([]);
   const [selectedFavoriteTrack, setSelectedFavoriteTrack] = useState(null);
+  const [activeFavoriteTrackId, setActiveFavoriteTrackId] = useState(null);
   const [isSearchingFavoriteTracks, setIsSearchingFavoriteTracks] = useState(false);
   const [favoriteTrackSearchError, setFavoriteTrackSearchError] = useState('');
   const [activeTab, setActiveTab] = useState(() => (
@@ -4764,6 +4765,7 @@ function ProfilePage() {
       favorite_track_id: res.data.user.favorite_track?.id ? String(res.data.user.favorite_track.id) : '',
     });
     setSelectedFavoriteTrack(res.data.user.favorite_track || null);
+    setActiveFavoriteTrackId(null);
   };
 
   useEffect(() => {
@@ -4950,6 +4952,10 @@ function ProfilePage() {
 
   const isOwner = Number(user?.id) === Number(profile.user.id);
   const canManageProfile = isOwner && isAccountApproved(user);
+  const favoriteTrack = profile.user.favorite_track;
+  const favoriteTrackVideoId = getYoutubeVideoId(favoriteTrack?.youtube_url || '');
+  const isFavoriteTrackPlaying = Boolean(favoriteTrackVideoId)
+    && String(activeFavoriteTrackId) === String(favoriteTrack?.id);
   const profileBannerUrl = profile.user.banner_url || 'https://images.unsplash.com/photo-1516280440614-37939bbacd81?auto=format&fit=crop&w=1200&q=80';
   const normalizedSocialListQuery = normalizeGenre(socialListQuery);
   const visibleSocialUsers = socialUsers.filter((person) => (
@@ -4987,20 +4993,50 @@ function ProfilePage() {
             <h1>{profile.user.full_name}</h1>
             <p>@{profile.user.username}</p>
             {profile.user.bio && <span>{profile.user.bio}</span>}
-            {profile.user.favorite_track && (
-              <Link to={`/releases/${profile.user.favorite_track.release_id}`} className="profile-favorite-track">
-                <img
-                  src={profile.user.favorite_track.release_cover || imagePlaceholder}
-                  onError={(event) => handleImageError(event, imagePlaceholder)}
-                  alt=""
-                />
-                <span>
-                  <small>Música preferida</small>
-                  <strong>{profile.user.favorite_track.track_title}</strong>
-                  <em>{profile.user.favorite_track.artist_name} · {profile.user.favorite_track.release_title}</em>
-                </span>
-                <i aria-hidden="true">♫</i>
-              </Link>
+            {favoriteTrack && (
+              <>
+                <Link to={`/releases/${favoriteTrack.release_id}`} className="profile-favorite-track">
+                  <img
+                    src={favoriteTrack.release_cover || imagePlaceholder}
+                    onError={(event) => handleImageError(event, imagePlaceholder)}
+                    alt=""
+                  />
+                  <span>
+                    <small>Música preferida</small>
+                    <strong>{favoriteTrack.track_title}</strong>
+                    <em>{favoriteTrack.artist_name} · {favoriteTrack.release_title}</em>
+                  </span>
+                  <i aria-hidden="true">♫</i>
+                </Link>
+                {favoriteTrackVideoId ? (
+                  <>
+                    <button
+                      type="button"
+                      className="secondary-btn compact-btn profile-favorite-audio-toggle"
+                      aria-expanded={isFavoriteTrackPlaying}
+                      onClick={() => setActiveFavoriteTrackId(isFavoriteTrackPlaying ? null : favoriteTrack.id)}
+                    >
+                      {isFavoriteTrackPlaying ? 'Parar música' : 'Ouvir música'}
+                    </button>
+                    {isFavoriteTrackPlaying && (
+                      <div className="profile-favorite-audio-player">
+                        <iframe
+                          key={favoriteTrackVideoId}
+                          src={`https://www.youtube-nocookie.com/embed/${favoriteTrackVideoId}?autoplay=1&playsinline=1&rel=0`}
+                          title={`${favoriteTrack.track_title} — ${favoriteTrack.artist_name}`}
+                          allow="autoplay; encrypted-media; picture-in-picture; web-share"
+                          referrerPolicy="strict-origin-when-cross-origin"
+                          allowFullScreen
+                        />
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <p className="profile-favorite-audio-note">
+                    A reprodução fica disponível quando há um clipe do YouTube vinculado a esta faixa no catálogo.
+                  </p>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -5122,7 +5158,7 @@ function ProfilePage() {
             </div>
             <div className="profile-favorite-picker">
               <label className="auth-field" htmlFor="favorite-track-search">
-                Música preferida no banner
+                Música favorita do perfil
                 <input
                   id="favorite-track-search"
                   type="search"
@@ -5132,6 +5168,9 @@ function ProfilePage() {
                   autoComplete="off"
                 />
               </label>
+              <p className="profile-track-search-message">
+                O player no perfil usa o clipe do YouTube cadastrado para a faixa; músicas sem clipe continuam aparecendo, mas não terão reprodução aqui.
+              </p>
               {selectedFavoriteTrack && (
                 <div className="profile-favorite-selection">
                   <img
