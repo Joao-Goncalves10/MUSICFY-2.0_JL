@@ -1760,6 +1760,15 @@ function ReviewLikeButton({ review, user, onChange }) {
   );
 }
 
+function ShareActionIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 16V4m0 0 5 5m-5-5L7 9" />
+      <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </svg>
+  );
+}
+
 function ShareReviewButton({ review, user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [shareMode, setShareMode] = useState('external');
@@ -1966,7 +1975,7 @@ function ShareReviewButton({ review, user }) {
         onClick={openModal}
         aria-label={`Compartilhar resenha de ${review?.release_title || 'lançamento'}`}
       >
-        <span aria-hidden="true">↗</span>
+        <ShareActionIcon />
         Compartilhar
       </button>
 
@@ -2086,6 +2095,7 @@ function ShareReviewButton({ review, user }) {
                       disabled={isGenerating || !storyBlob}
                       onClick={shareToStories}
                     >
+                      <ShareActionIcon />
                       Compartilhar nos Stories
                     </button>
                     <button
@@ -3510,6 +3520,7 @@ function ReleaseDetailPage() {
   const [reviewText, setReviewText] = useState('');
   const [reviewGifUrl, setReviewGifUrl] = useState('');
   const [rating, setRating] = useState(8);
+  const [trackRatings, setTrackRatings] = useState({});
   const [message, setMessage] = useState('');
   const [deleteError, setDeleteError] = useState('');
   const [isDeletingRelease, setIsDeletingRelease] = useState(false);
@@ -3531,6 +3542,20 @@ function ReleaseDetailPage() {
     ? releaseInfo.release.cover_url || getReleaseFallbackImage(releaseInfo.release)
     : '';
   const releaseAccent = releaseInfo?.release?.accent_color || releaseInfo?.release?.artist_accent_color || '';
+
+  const openReviewModal = useCallback(() => {
+    const existingReview = releaseInfo?.reviews?.find(
+      (review) => Number(review.user_id) === Number(user?.id)
+    );
+    setRating(existingReview ? Number(existingReview.rating) : 8);
+    setReviewText(existingReview?.review_text || '');
+    setReviewGifUrl(existingReview?.gif_url || '');
+    setTrackRatings(Object.fromEntries(
+      (existingReview?.track_ratings || []).map((item) => [String(item.track_id), String(item.rating)])
+    ));
+    setMessage('');
+    setIsReviewModalOpen(true);
+  }, [releaseInfo, user]);
 
   useEffect(() => {
     setShellAccent(releaseAccent);
@@ -3581,11 +3606,11 @@ function ReleaseDetailPage() {
 
   useEffect(() => {
     if (!releaseInfo || !isAccountApproved(user) || searchParams.get('review') !== '1') return;
-    setIsReviewModalOpen(true);
+    openReviewModal();
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.delete('review');
     setSearchParams(nextSearchParams, { replace: true });
-  }, [releaseInfo, user, searchParams, setSearchParams]);
+  }, [releaseInfo, user, searchParams, setSearchParams, openReviewModal]);
 
   useEffect(() => {
     setOpenLyricsTrackId(null);
@@ -3653,6 +3678,18 @@ function ReleaseDetailPage() {
     }
   };
 
+  const updateTrackRating = (trackId, value) => {
+    setTrackRatings((current) => {
+      const next = { ...current };
+      if (value === '') {
+        delete next[String(trackId)];
+      } else {
+        next[String(trackId)] = value;
+      }
+      return next;
+    });
+  };
+
   const submitReview = async (event) => {
     event.preventDefault();
     setIsSubmittingReview(true);
@@ -3663,10 +3700,15 @@ function ReleaseDetailPage() {
         rating,
         review_text: reviewText,
         gif_url: reviewGifUrl,
+        track_ratings: Object.entries(trackRatings).map(([trackId, trackRating]) => ({
+          track_id: Number(trackId),
+          rating: Number(trackRating),
+        })),
       });
       setMessage('Avaliação publicada com sucesso.');
       setReviewText('');
       setReviewGifUrl('');
+      setTrackRatings({});
       setIsReviewModalOpen(false);
       await load();
     } catch (error) {
@@ -3748,6 +3790,10 @@ function ReleaseDetailPage() {
       videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
   };
+  const closeTrackOptions = (event) => {
+    const options = event.currentTarget.closest('details');
+    if (options) options.open = false;
+  };
   const isFutureRelease = new Date(release.release_date) > new Date();
   const formattedReleaseDate = release.release_date ? new Date(release.release_date + 'T00:00:00').toLocaleDateString('pt-BR', {
     day: '2-digit',
@@ -3819,10 +3865,7 @@ function ReleaseDetailPage() {
 
           <div className="action-row">
             {canWrite && (
-              <button className="secondary-btn" onClick={() => {
-                setMessage('');
-                setIsReviewModalOpen(true);
-              }} type="button">
+              <button className="secondary-btn" onClick={openReviewModal} type="button">
                 Avaliar
               </button>
             )}
@@ -3836,7 +3879,10 @@ function ReleaseDetailPage() {
               </button>
             )}
             {canWrite && (
-              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>Compartilhar</button>
+              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>
+                <ShareActionIcon />
+                Compartilhar
+              </button>
             )}
             {/* {canWrite && (
               <button className="primary-btn" onClick={togglePreSave} type="button">
@@ -3948,6 +3994,8 @@ function ReleaseDetailPage() {
             const isLyricsOpen = openLyricsTrackId === track.id;
             const isTrackInSelectedPlaylist = playlistTrackIds.has(Number(track.id));
             const isAddingToPlaylist = pendingPlaylistTrackIds.has(Number(track.id));
+            const trackRatingCount = Number(track.track_rating_count || 0);
+            const trackRatingAverage = trackRatingCount ? Number(track.track_rating_avg || 0) : null;
             return (
               <div key={track.id} className={`track-item glass-panel ${isLyricsOpen ? 'is-open' : ''}`}>
                 <div className="track-row-main">
@@ -3966,41 +4014,6 @@ function ReleaseDetailPage() {
                     </div>
                   </div>
                   <div className="track-actions">
-                    {track.youtube_url && (
-                      getYoutubeVideoId(track.youtube_url) ? (
-                        <button type="button" onClick={() => playTrack(track)} className="track-link-btn">
-                          Assistir clipe
-                        </button>
-                      ) : (
-                        <a href={track.youtube_url} target="_blank" rel="noreferrer" className="track-link-btn">
-                          Abrir link
-                        </a>
-                      )
-                    )}
-                    {(track.lyrics || track.translation) && (
-                      <button
-                        type="button"
-                        className="track-link-btn"
-                        aria-expanded={isLyricsOpen}
-                        onClick={() => {
-                          if (isLyricsOpen) {
-                            setOpenLyricsTrackId(null);
-                          } else {
-                            setLyricsDisplayMode(track.lyrics ? 'lyrics' : 'translation');
-                            setOpenLyricsTrackId(track.id);
-                          }
-                        }}
-                      >
-                        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M5 4.5h10M5 8h10M5 11.5h7M5 15h5" />
-                          <path d="M3 2.5h14v15H3z" />
-                        </svg>
-                        {isLyricsOpen ? 'Ocultar letra' : 'Ver letra'}
-                      </button>
-                    )}
-                    {canWrite && (
-                      <button type="button" className="track-link-btn" onClick={() => navigate(`/chat?track=${track.id}&release=${release.id}`)}>Compartilhar</button>
-                    )}
                     {canWrite && (
                       <button
                         type="button"
@@ -4012,20 +4025,83 @@ function ReleaseDetailPage() {
                         {favoriteTrackIds.includes(track.id) ? '♥' : '♡'}
                       </button>
                     )}
+                    {(track.youtube_url || track.lyrics || track.translation || canWrite) && (
+                      <details className="track-options">
+                        <summary className="track-action-icon" aria-label={`Opções para ${track.title}`} title="Opções">
+                          <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+                            <circle cx="5" cy="12" r="1.7" />
+                            <circle cx="12" cy="12" r="1.7" />
+                            <circle cx="19" cy="12" r="1.7" />
+                          </svg>
+                        </summary>
+                        <div className="review-extra-actions-menu track-options-popover">
+                          {track.youtube_url && (
+                            getYoutubeVideoId(track.youtube_url) ? (
+                              <button type="button" onClick={(event) => { closeTrackOptions(event); playTrack(track); }}>
+                                Assistir clipe
+                              </button>
+                            ) : (
+                              <a href={track.youtube_url} target="_blank" rel="noreferrer" onClick={closeTrackOptions}>
+                                Abrir link
+                              </a>
+                            )
+                          )}
+                          {(track.lyrics || track.translation) && (
+                            <button
+                              type="button"
+                              aria-expanded={isLyricsOpen}
+                              onClick={(event) => {
+                                closeTrackOptions(event);
+                                if (isLyricsOpen) {
+                                  setOpenLyricsTrackId(null);
+                                } else {
+                                  setLyricsDisplayMode(track.lyrics ? 'lyrics' : 'translation');
+                                  setOpenLyricsTrackId(track.id);
+                                }
+                              }}
+                            >
+                              {isLyricsOpen ? 'Ocultar letra' : 'Ver letra'}
+                            </button>
+                          )}
+                          {canWrite && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                closeTrackOptions(event);
+                                void addTrackToPlaylist(track.id);
+                              }}
+                              disabled={isTrackInSelectedPlaylist || isAddingToPlaylist}
+                            >
+                              {isTrackInSelectedPlaylist ? 'Na playlist selecionada' : 'Adicionar à playlist'}
+                            </button>
+                          )}
+                        </div>
+                      </details>
+                    )}
                     {canWrite && (
                       <button
                         type="button"
-                        className={`track-link-btn playlist-btn${isTrackInSelectedPlaylist ? ' is-in-playlist' : ''}`}
-                        onClick={() => addTrackToPlaylist(track.id)}
-                        disabled={isTrackInSelectedPlaylist || isAddingToPlaylist}
-                        aria-label={isTrackInSelectedPlaylist ? 'Música já está na playlist selecionada' : 'Adicionar música à playlist'}
+                        className="track-action-icon track-share-btn"
+                        onClick={() => navigate(`/chat?track=${track.id}&release=${release.id}`)}
+                        aria-label={`Compartilhar ${track.title}`}
+                        title="Compartilhar música"
                       >
-                        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                          {isTrackInSelectedPlaylist ? <path d="m4 10.5 3.5 3.5L16 6" /> : <><path d="M3.5 5h8M3.5 9h8M3.5 13h5" /><path d="M15 10v7m-3.5-3.5h7" /></>}
-                        </svg>
-                        {isTrackInSelectedPlaylist ? 'Na playlist' : 'Playlist'}
+                        <ShareActionIcon />
                       </button>
                     )}
+                  </div>
+                  <div
+                    className="track-rating-summary"
+                    aria-label={trackRatingCount
+                      ? `Média ${trackRatingAverage.toFixed(1)} de 10, ${trackRatingCount} ${trackRatingCount === 1 ? 'avaliação' : 'avaliações'}`
+                      : 'Esta faixa ainda não tem avaliações'}
+                  >
+                    {trackRatingCount ? (
+                      <RatingBadge value={trackRatingAverage.toFixed(1)} />
+                    ) : (
+                      <span className="track-rating-empty" aria-hidden="true">—</span>
+                    )}
+                    <small>{trackRatingCount ? `${trackRatingCount} ${trackRatingCount === 1 ? 'nota' : 'notas'}` : 'sem notas'}</small>
                   </div>
                 </div>
 
@@ -4191,6 +4267,57 @@ function ReleaseDetailPage() {
                   <span>Adorei</span>
                 </div>
               </section>
+
+              {tracks.length > 0 && (
+                <details className="review-track-ratings">
+                  <summary>
+                    Avaliar faixas <span>opcional</span>
+                  </summary>
+                  <div className="review-track-rating-list">
+                    {tracks.map((track) => {
+                      const trackRating = trackRatings[String(track.id)] ?? '';
+                      const sliderRating = trackRating === '' ? 5 : Number(trackRating);
+                      return (
+                        <div className="review-track-rating-row" key={track.id}>
+                          <span>
+                            <small>Faixa {track.track_number} · {trackRating === '' ? 'opcional' : `${trackRating}/10`}</small>
+                            <strong>{track.title}</strong>
+                          </span>
+                          <div className="review-track-rating-controls">
+                            <input
+                              className="review-rating-slider"
+                              type="range"
+                              min="0"
+                              max="10"
+                              step="0.1"
+                              value={sliderRating}
+                              aria-label={`Ajustar nota de ${track.title}`}
+                              aria-valuetext={trackRating === '' ? 'Sem nota selecionada' : `${trackRating} de 10`}
+                              onChange={(event) => updateTrackRating(track.id, event.target.value)}
+                              disabled={isSubmittingReview || isUploadingReviewGif}
+                            />
+                            <label className="review-track-rating-entry">
+                              <input
+                                type="number"
+                                min="0"
+                                max="10"
+                                step="0.1"
+                                inputMode="decimal"
+                                value={trackRating}
+                                placeholder="—"
+                                aria-label={`Digitar nota opcional para ${track.title}`}
+                                onChange={(event) => updateTrackRating(track.id, event.target.value)}
+                                disabled={isSubmittingReview || isUploadingReviewGif}
+                              />
+                              <span>/10</span>
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
 
               <label className="review-text-label" htmlFor="review-text">
                 <span>Conte o que achou <small>opcional</small></span>
@@ -4998,7 +5125,9 @@ function ProfilePage() {
   ));
   const normalizedProfileReviewQuery = normalizeGenre(profileReviewQuery);
   const visibleProfileReviews = profile.reviews.filter((review) => (
-    (!normalizedProfileReviewQuery || normalizeGenre(`${review.release_title} ${review.artist_name} ${review.review_text}`).includes(normalizedProfileReviewQuery))
+    (!normalizedProfileReviewQuery || normalizeGenre(
+      `${review.release_title} ${review.artist_name} ${review.review_text} ${(review.track_ratings || []).map((item) => item.title).join(' ')}`
+    ).includes(normalizedProfileReviewQuery))
     && (profileReviewRatingFilter === 'all' || Number(review.rating || 0) >= Number(profileReviewRatingFilter))
   ));
   const normalizedProfilePlaylistQuery = normalizeGenre(profilePlaylistQuery);
@@ -5405,6 +5534,20 @@ function ProfilePage() {
                       <RatingBadge value={review.rating} />
                     </div>
                     <p>{review.review_text || 'Sem comentário escrito.'}</p>
+                    {review.track_ratings?.length > 0 && (
+                      <div className="profile-track-ranking">
+                        <strong>Meu ranking das faixas</strong>
+                        <ol>
+                          {review.track_ratings.map((item, index) => (
+                            <li key={item.track_id}>
+                              <span className="profile-track-rank-position">{index + 1}</span>
+                              <span className="profile-track-rank-title">{item.title}</span>
+                              <RatingBadge value={item.rating} />
+                            </li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
                     {review.gif_url && <ReviewGif src={review.gif_url} />}
                     <div className="profile-review-footer">
                       <small>{review.created_at}</small>
@@ -7078,12 +7221,52 @@ function AdminPage() {
                       </button>
                     </div>
                     <div className="track-editor-lyrics-grid">
-                      <label>
-                        Letra original
+                      <label className="track-editor-lyrics-field">
+                        <span>Letra original</span>
+                        <div className="track-editor-case-actions" role="group" aria-label="Converter letra original">
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'lyrics', track.lyrics.toLocaleUpperCase('pt-BR'))}
+                            disabled={!track.lyrics}
+                            aria-label="Converter letra original para maiúsculas"
+                          >
+                            MAIÚSCULAS
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'lyrics', track.lyrics.toLocaleLowerCase('pt-BR'))}
+                            disabled={!track.lyrics}
+                            aria-label="Converter letra original para minúsculas"
+                          >
+                            minúsculas
+                          </button>
+                        </div>
                         <textarea value={track.lyrics} onChange={(e) => updateTrack(index, 'lyrics', e.target.value)} placeholder="Cole a letra aqui" rows="4" />
                       </label>
-                      <label>
-                        Tradução
+                      <label className="track-editor-lyrics-field">
+                        <span>Tradução</span>
+                        <div className="track-editor-case-actions" role="group" aria-label="Converter tradução">
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'translation', track.translation.toLocaleUpperCase('pt-BR'))}
+                            disabled={!track.translation}
+                            aria-label="Converter tradução para maiúsculas"
+                          >
+                            MAIÚSCULAS
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'translation', track.translation.toLocaleLowerCase('pt-BR'))}
+                            disabled={!track.translation}
+                            aria-label="Converter tradução para minúsculas"
+                          >
+                            minúsculas
+                          </button>
+                        </div>
                         <textarea value={track.translation} onChange={(e) => updateTrack(index, 'translation', e.target.value)} placeholder="Cole a tradução aqui" rows="4" />
                       </label>
                     </div>

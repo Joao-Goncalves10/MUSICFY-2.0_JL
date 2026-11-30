@@ -19,6 +19,7 @@ This combination keeps the project lightweight while still providing a real pers
 - Artist and release catalog
 - Tracklists and media links
 - Review publishing and rating system; authors can edit or delete their own reviews from the home feed, release page, or profile
+- Optional per-track ratings can be submitted with album reviews on a 0–10 scale with one decimal place; track averages appear in release tracklists and each user's track ranking appears on their profile review
 - Review likes with live counts on release pages, profiles, and the social feed
 - Review text is limited to 300 characters and may include one uploaded GIF
 - Artist detail pages and release detail pages
@@ -138,7 +139,7 @@ npm run db:import-sqlite-catalog -- --apply
 
 The command imports artists, genres, artist-genre relationships, releases, and tracks (including legacy lyrics, translations, and YouTube URLs). It reuses matching artist names, matches releases by artist/title/date, skips existing track numbers, and runs in a transaction. It does not import users or their passwords, reviews, playlists, favorites, notifications, or separate link/translation tables not present in the legacy SQLite database.
 
-User passwords are stored as bcrypt hashes. Reviews and their likes use `reviews` and `review_likes`; track favorites use `favorites`. Playlists, playlist tracks, pre-saves, notifications, and featured releases are persisted in their corresponding tables. A new database is seeded with roles, the configured admin account, a demo user, artists, releases, and tracks.
+User passwords are stored as bcrypt hashes. Reviews and their likes use `reviews` and `review_likes`; optional per-review track scores use `track_ratings`; track favorites use `favorites`. Playlists, playlist tracks, pre-saves, notifications, and featured releases are persisted in their corresponding tables. A new database is seeded with roles, the configured admin account, a demo user, artists, releases, and tracks.
 
 User follow relationships are stored in `user_follows`, artist follows in `artist_follows`, and in-app notifications in `notifications`. The authenticated social page searches public profiles; user/artist follows and review likes require a signed-in user. Public profile pages include follower/following lists and social counts. Account settings let the signed-in user change their login email or password after confirming the current password; Google-linked accounts retain their provider link when the Musicfy email changes. Google-only users must first create a Musicfy password through password recovery. Notifications are polled while signed in and can be marked as read individually or all at once. Review GIFs are stored in `review_media`.
 
@@ -157,7 +158,7 @@ Social endpoints:
 - `PUT /api/users/me/account` — change the login email and/or password after confirming the current password
 - `POST /api/users/:userId/follow` and `DELETE /api/users/:userId/follow` — follow or unfollow a user (authentication required)
 - `GET /api/users/:userId/followers` and `GET /api/users/:userId/following` — list profile connections
-- `GET /api/profile/:userId` — read a public profile, including reviews, playlists, favorites, and follow state
+- `GET /api/profile/:userId` — read a public profile, including reviews with each author's track-rating ranking, playlists, favorites, and follow state
 - `GET /api/playlists/:playlistId` — read a public playlist and its ordered track list
 - `POST /api/playlists` and `PUT /api/playlists/:playlistId` — create or edit an owned playlist
 - `DELETE /api/playlists/:playlistId` — delete an owned playlist
@@ -195,9 +196,9 @@ macOS/Linux: `NODE_ENV=production npm run start`
 - `GET /api/artists`
 - `GET /api/artists/:id`
 - `GET /api/releases`
-- `GET /api/releases/:id`
+- `GET /api/releases/:id` — release details, per-track averages/counts, and reviews with optional `track_ratings`
 - `GET /api/home-feed`
-- `POST /api/reviews`
+- `POST /api/reviews` accepts optional `track_ratings: [{ track_id, rating }]` with scores from 0 to 10 in 0.1 increments
 - `PUT /api/reviews/:id`
 - `POST /api/reviews/:id/like`
 - `GET /api/profile/:userId`
