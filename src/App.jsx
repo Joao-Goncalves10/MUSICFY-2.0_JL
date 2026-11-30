@@ -1760,6 +1760,15 @@ function ReviewLikeButton({ review, user, onChange }) {
   );
 }
 
+function ShareActionIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 16V4m0 0 5 5m-5-5L7 9" />
+      <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </svg>
+  );
+}
+
 function ShareReviewButton({ review, user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [shareMode, setShareMode] = useState('external');
@@ -1966,7 +1975,7 @@ function ShareReviewButton({ review, user }) {
         onClick={openModal}
         aria-label={`Compartilhar resenha de ${review?.release_title || 'lançamento'}`}
       >
-        <span aria-hidden="true">↗</span>
+        <ShareActionIcon />
         Compartilhar
       </button>
 
@@ -2086,6 +2095,7 @@ function ShareReviewButton({ review, user }) {
                       disabled={isGenerating || !storyBlob}
                       onClick={shareToStories}
                     >
+                      <ShareActionIcon />
                       Compartilhar nos Stories
                     </button>
                     <button
@@ -3869,7 +3879,10 @@ function ReleaseDetailPage() {
               </button>
             )}
             {canWrite && (
-              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>Compartilhar</button>
+              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>
+                <ShareActionIcon />
+                Compartilhar
+              </button>
             )}
             {/* {canWrite && (
               <button className="primary-btn" onClick={togglePreSave} type="button">
@@ -4021,7 +4034,7 @@ function ReleaseDetailPage() {
                             <circle cx="19" cy="12" r="1.7" />
                           </svg>
                         </summary>
-                        <div className="track-options-popover">
+                        <div className="review-extra-actions-menu track-options-popover">
                           {track.youtube_url && (
                             getYoutubeVideoId(track.youtube_url) ? (
                               <button type="button" onClick={(event) => { closeTrackOptions(event); playTrack(track); }}>
@@ -4073,10 +4086,7 @@ function ReleaseDetailPage() {
                         aria-label={`Compartilhar ${track.title}`}
                         title="Compartilhar música"
                       >
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M12 16V4m0 0 5 5m-5-5L7 9" />
-                          <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
-                        </svg>
+                        <ShareActionIcon />
                       </button>
                     )}
                   </div>

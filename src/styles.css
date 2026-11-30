@@ -11216,6 +11216,13 @@ body {
   min-height: 46px;
 }
 
+.story-share-actions .primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
 .story-share-actions .ghost-btn {
   grid-column: 1 / -1;
 }
@@ -12733,22 +12740,25 @@ body {
   top: calc(100% + 8px);
   right: 0;
   z-index: 5;
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   width: max-content;
   min-width: 180px;
   max-width: min(240px, 72vw);
-  padding: 6px;
+  padding: 8px;
   border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--glass-strong);
-  box-shadow: var(--shadow);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--panel-background, #fff);
+  box-shadow: var(--shadow-soft);
 }
 
 .release-view .track-options-popover button,
 .release-view .track-options-popover a {
-  display: block;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
   padding: 9px 11px;
   border: 0;
   border-radius: 9px;
@@ -12756,7 +12766,7 @@ body {
   color: var(--text);
   font: inherit;
   font-size: 0.8rem;
-  text-align: left;
+  text-align: center;
   text-decoration: none;
   cursor: pointer;
 }
