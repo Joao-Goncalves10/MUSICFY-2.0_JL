@@ -733,12 +733,13 @@ function AlbumVideoPlayerProvider({ children }) {
   const showMinimizedPlayer = isMinimized && hasStarted && currentTrack && !isPlayerClosed;
   const rootStyle = showInlinePlayer
     ? {
+      '--player-accent': currentTrack?.accentColor || '#31b6c5',
       left: `${inlineBounds.left}px`,
       top: `${inlineBounds.top}px`,
       width: `${inlineBounds.width}px`,
       height: `${inlineBounds.height}px`,
     }
-    : undefined;
+    : { '--player-accent': currentTrack?.accentColor || '#31b6c5' };
   const contextValue = useMemo(() => ({
     registerAlbum,
     selectTrack,
@@ -3938,6 +3939,7 @@ function ReleaseDetailPage() {
       artistName: releaseInfo.release.artist_name,
       releaseTitle: releaseInfo.release.title,
       coverUrl: releaseInfo.release.cover_url || getReleaseFallbackImage(releaseInfo.release),
+      accentColor: releaseAccent || '#31b6c5',
     })), activeVideoTrackId);
   }, [releaseId, releaseInfo, activeVideoTrackId, registerAlbum]);
 

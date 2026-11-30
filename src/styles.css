@@ -10836,6 +10836,10 @@ body {
   right: 22px;
   bottom: 22px;
   width: min(360px, calc(100vw - 32px));
+  border-color: color-mix(in srgb, var(--player-accent, #31b6c5) 52%, var(--line));
+  box-shadow:
+    var(--shadow),
+    0 0 24px color-mix(in srgb, var(--player-accent, #31b6c5) 20%, transparent);
 }
 
 .youtube-global-player-video,
@@ -10856,6 +10860,12 @@ body {
   display: grid;
   gap: 8px;
   padding: 10px 12px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--player-accent, #31b6c5) 42%, var(--line));
+  background: #171a20;
+}
+
+:root[data-theme="light"] .youtube-global-player-controls {
+  background: #f7f9fb;
 }
 
 .youtube-global-player-toolbar {
@@ -10932,14 +10942,14 @@ body {
 }
 
 .youtube-global-player-track .youtube-global-player-countdown {
-  color: var(--primary);
+  color: var(--player-accent, var(--primary));
 }
 
 .youtube-global-player-progress {
   width: 100%;
   height: 4px;
   margin: 0;
-  accent-color: var(--primary);
+  accent-color: var(--player-accent, var(--primary));
   cursor: pointer;
 }
 
