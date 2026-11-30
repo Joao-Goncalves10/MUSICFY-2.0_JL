@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, NavLink, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import adelaProfileImage from './img/artist/adéla/icons/adela_profile.jpg';
 import arianaGrandeProfileImage from './img/artist/ariana grande/icon/ariana grande icon.jpg';
@@ -12,6 +12,29 @@ import { STORY_THEMES, renderStoryCard } from './storyCard';
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || '/api',
 });
+
+let youtubeIframeApiPromise;
+
+const loadYoutubeIframeApi = () => {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (youtubeIframeApiPromise) return youtubeIframeApiPromise;
+
+  youtubeIframeApiPromise = new Promise((resolve, reject) => {
+    const previousCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      previousCallback?.();
+      resolve(window.YT);
+    };
+
+    const script = document.createElement('script');
+    script.src = 'https://www.youtube.com/iframe_api';
+    script.async = true;
+    script.onerror = () => reject(new Error('Não foi possível carregar o player do YouTube.'));
+    document.head.appendChild(script);
+  });
+
+  return youtubeIframeApiPromise;
+};
 
 const getYoutubeVideoId = (value) => {
   try {
@@ -307,6 +330,7 @@ const resolveApiAssetUrl = (value) => {
 
 const AuthContext = createContext();
 const ShellAccentContext = createContext(() => {});
+const AlbumVideoPlayerContext = createContext(null);
 
 function useAuth() {
   return useContext(AuthContext);
@@ -409,43 +433,314 @@ function AppContent({ theme, onToggleTheme }) {
   const [shellAccent, setShellAccent] = useState('');
 
   return (
-    <ShellAccentContext.Provider value={setShellAccent}>
-      <div
-        className={`app-shell${shellAccent ? ' has-shell-accent' : ''}`}
-        style={shellAccent ? { '--shell-accent': shellAccent } : undefined}
-      >
-        <Navbar theme={theme} onToggleTheme={onToggleTheme} />
-        <div className={`app-layout${user?.is_suspended ? ' is-account-suspended' : ''}`}>
-          <Sidebar />
-          <main className="page-shell">
-            {user && !user.is_suspended && !isAccountApproved(user) && (
-              <div className="account-approval-notice" role="status">
-                <strong>Conta em análise</strong>
+    <AlbumVideoPlayerProvider>
+      <ShellAccentContext.Provider value={setShellAccent}>
+        <div
+          className={`app-shell${shellAccent ? ' has-shell-accent' : ''}`}
+          style={shellAccent ? { '--shell-accent': shellAccent } : undefined}
+        >
+          <Navbar theme={theme} onToggleTheme={onToggleTheme} />
+          <div className={`app-layout${user?.is_suspended ? ' is-account-suspended' : ''}`}>
+            <Sidebar />
+            <main className="page-shell">
+              {user && !user.is_suspended && !isAccountApproved(user) && (
+                <div className="account-approval-notice" role="status">
+                  <strong>Conta em análise</strong>
+                  <span>
+                    Você pode navegar e ler o conteúdo. As interações serão liberadas após a aprovação da equipe administrativa; atualize a página depois de receber a confirmação.
+                  </span>
+                </div>
+              )}
+              <AccountAccessGate>
+                <Routes>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/explore" element={<ExplorePage />} />
+                  <Route path="/artists" element={<ArtistsPage />} />
+                  <Route path="/social" element={<ProtectedRoute><SocialPage /></ProtectedRoute>} />
+                  <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
+                  <Route path="/community" element={<Navigate to="/social" replace />} />
+                  <Route path="/artists/:artistId" element={<ArtistDetailPage />} />
+                  <Route path="/releases/:releaseId" element={<ReleaseDetailPage />} />
+                  <Route path="/playlists/:playlistId" element={<PlaylistPage />} />
+                  <Route path="/profile/:userId" element={<ProfilePage />} />
+                  <Route path="/auth" element={<AuthPage />} />
+                  <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
+                </Routes>
+              </AccountAccessGate>
+            </main>
+          </div>
+        </div>
+      </ShellAccentContext.Provider>
+    </AlbumVideoPlayerProvider>
+  );
+}
+
+function AlbumVideoPlayerProvider({ children }) {
+  const { pathname } = useLocation();
+  const [queue, setQueue] = useState([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [progress, setProgress] = useState({ current: 0, duration: 0 });
+  const [playerError, setPlayerError] = useState('');
+  const playerRef = useRef(null);
+  const queueRef = useRef([]);
+  const currentIndexRef = useRef(0);
+  const hasStartedRef = useRef(false);
+  const countdownTimerRef = useRef(null);
+  const countdownIntervalRef = useRef(null);
+  const playerHostRef = useRef(null);
+  const [inlineBounds, setInlineBounds] = useState(null);
+  const currentTrack = queue[currentIndex] || null;
+  const isInline = Boolean(currentTrack && pathname === `/releases/${currentTrack.releaseId}`);
+
+  const clearAutoAdvance = useCallback(() => {
+    window.clearTimeout(countdownTimerRef.current);
+    window.clearInterval(countdownIntervalRef.current);
+    countdownTimerRef.current = null;
+    countdownIntervalRef.current = null;
+    setCountdown(0);
+  }, []);
+
+  const setCurrent = useCallback((nextQueue, nextIndex) => {
+    queueRef.current = nextQueue;
+    currentIndexRef.current = nextIndex;
+    setQueue(nextQueue);
+    setCurrentIndex(nextIndex);
+  }, []);
+
+  const registerAlbum = useCallback((tracks, preferredTrackId) => {
+    if (!tracks.length) return;
+
+    const previousQueue = queueRef.current;
+    const sameAlbum = previousQueue[0]?.releaseId === tracks[0].releaseId;
+    const previousTrackId = sameAlbum ? previousQueue[currentIndexRef.current]?.id : null;
+    let nextIndex = tracks.findIndex((track) => track.id === previousTrackId);
+    if (nextIndex < 0) nextIndex = tracks.findIndex((track) => track.id === preferredTrackId);
+    if (nextIndex < 0) nextIndex = 0;
+
+    const trackChanged = previousQueue[currentIndexRef.current]?.id !== tracks[nextIndex]?.id;
+    setCurrent(tracks, nextIndex);
+    if (trackChanged && playerRef.current) {
+      clearAutoAdvance();
+      setPlayerError('');
+      setProgress({ current: 0, duration: 0 });
+      playerRef.current.cueVideoById(tracks[nextIndex].videoId);
+    }
+  }, [clearAutoAdvance, setCurrent]);
+
+  const selectTrack = useCallback((trackId) => {
+    const nextIndex = queueRef.current.findIndex((track) => track.id === trackId);
+    if (nextIndex < 0) return;
+
+    clearAutoAdvance();
+    setPlayerError('');
+    setProgress({ current: 0, duration: 0 });
+    setCurrent(queueRef.current, nextIndex);
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    if (playerRef.current) playerRef.current.loadVideoById(queueRef.current[nextIndex].videoId);
+  }, [clearAutoAdvance, setCurrent]);
+
+  const advanceTrack = useCallback((direction = 1) => {
+    const nextIndex = currentIndexRef.current + direction;
+    const nextTrack = queueRef.current[nextIndex];
+    if (!nextTrack) return;
+
+    clearAutoAdvance();
+    setPlayerError('');
+    setProgress({ current: 0, duration: 0 });
+    setCurrent(queueRef.current, nextIndex);
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    if (playerRef.current) playerRef.current.loadVideoById(nextTrack.videoId);
+  }, [clearAutoAdvance, setCurrent]);
+
+  const togglePlayback = useCallback(() => {
+    if (!playerRef.current || !currentTrack) return;
+    if (isPlaying) {
+      playerRef.current.pauseVideo();
+      return;
+    }
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    playerRef.current.playVideo();
+  }, [currentTrack, isPlaying]);
+
+  useEffect(() => {
+    if (!queue.length) return undefined;
+    let active = true;
+    loadYoutubeIframeApi()
+      .then((youtube) => {
+        if (!active || !playerHostRef.current || playerRef.current) return;
+        playerRef.current = new youtube.Player(playerHostRef.current, {
+          videoId: queueRef.current[currentIndexRef.current]?.videoId,
+          playerVars: {
+            autoplay: 0,
+            controls: 1,
+            enablejsapi: 1,
+            playsinline: 1,
+            rel: 0,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: (event) => {
+              const track = queueRef.current[currentIndexRef.current];
+              if (!track) return;
+              if (hasStartedRef.current) event.target.loadVideoById(track.videoId);
+              else event.target.cueVideoById(track.videoId);
+            },
+            onStateChange: (event) => {
+              if (event.data === youtube.PlayerState.PLAYING) {
+                clearAutoAdvance();
+                hasStartedRef.current = true;
+                setHasStarted(true);
+                setIsPlaying(true);
+              } else if (event.data === youtube.PlayerState.PAUSED) {
+                setIsPlaying(false);
+              } else if (event.data === youtube.PlayerState.ENDED) {
+                setIsPlaying(false);
+                if (!queueRef.current[currentIndexRef.current + 1]) return;
+                setCountdown(3);
+                countdownIntervalRef.current = window.setInterval(() => {
+                  setCountdown((remaining) => Math.max(remaining - 1, 0));
+                }, 1000);
+                countdownTimerRef.current = window.setTimeout(() => {
+                  const nextIndex = currentIndexRef.current + 1;
+                  const nextTrack = queueRef.current[nextIndex];
+                  if (nextTrack) {
+                    setCurrent(queueRef.current, nextIndex);
+                    hasStartedRef.current = true;
+                    setHasStarted(true);
+                    setProgress({ current: 0, duration: 0 });
+                    event.target.loadVideoById(nextTrack.videoId);
+                  }
+                  clearAutoAdvance();
+                }, 3000);
+              }
+            },
+            onError: () => setPlayerError('Não foi possível reproduzir este clipe.'),
+          },
+        });
+      })
+      .catch((error) => {
+        if (active) {
+          console.error('Falha ao carregar o player do YouTube.', error);
+          setPlayerError(error.message);
+        }
+      });
+
+    return () => {
+      active = false;
+      clearAutoAdvance();
+      playerRef.current?.destroy();
+      playerRef.current = null;
+    };
+  }, [Boolean(queue.length), clearAutoAdvance, setCurrent]);
+
+  useEffect(() => {
+    if (!hasStarted) return undefined;
+    const interval = window.setInterval(() => {
+      const player = playerRef.current;
+      if (!player || typeof player.getCurrentTime !== 'function') return;
+      setProgress({
+        current: player.getCurrentTime() || 0,
+        duration: player.getDuration() || 0,
+      });
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [hasStarted]);
+
+  useEffect(() => {
+    if (!isInline) {
+      setInlineBounds(null);
+      return undefined;
+    }
+
+    const updateBounds = () => {
+      const frame = document.getElementById('album-video-frame');
+      if (!frame) return;
+      const rect = frame.getBoundingClientRect();
+      setInlineBounds({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+    };
+
+    updateBounds();
+    window.addEventListener('resize', updateBounds);
+    window.addEventListener('scroll', updateBounds, true);
+    return () => {
+      window.removeEventListener('resize', updateBounds);
+      window.removeEventListener('scroll', updateBounds, true);
+    };
+  }, [isInline, currentTrack?.releaseId]);
+
+  const seekTo = (event) => {
+    const nextTime = Number(event.currentTarget.value);
+    playerRef.current?.seekTo(nextTime, true);
+    setProgress((current) => ({ ...current, current: nextTime }));
+  };
+  const showInlinePlayer = isInline && inlineBounds;
+  const showMiniPlayer = !isInline && hasStarted && currentTrack;
+  const rootStyle = showInlinePlayer
+    ? {
+      left: `${inlineBounds.left}px`,
+      top: `${inlineBounds.top}px`,
+      width: `${inlineBounds.width}px`,
+      height: `${inlineBounds.height}px`,
+    }
+    : undefined;
+  const contextValue = useMemo(() => ({
+    registerAlbum,
+    selectTrack,
+    currentTrack,
+  }), [registerAlbum, selectTrack, currentTrack]);
+
+  return (
+    <AlbumVideoPlayerContext.Provider value={contextValue}>
+      {children}
+      {createPortal(
+        <div
+          className={`youtube-global-player${showMiniPlayer ? ' is-mini' : ''}${showInlinePlayer ? ' is-inline' : ''}${!showInlinePlayer && !showMiniPlayer ? ' is-hidden' : ''}`}
+          style={rootStyle}
+        >
+          <div className="youtube-global-player-video" ref={playerHostRef} />
+          {showMiniPlayer && (
+            <div className="youtube-global-player-controls">
+              <div className="youtube-global-player-track">
+                <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
                 <span>
-                  Você pode navegar e ler o conteúdo. As interações serão liberadas após a aprovação da equipe administrativa; atualize a página depois de receber a confirmação.
+                  <strong>{currentTrack.title}</strong>
+                  <small>{currentTrack.artistName} · {currentTrack.releaseTitle}</small>
+                  {countdown > 0 && <small className="youtube-global-player-countdown">Próximo clipe em {countdown}s</small>}
                 </span>
               </div>
-            )}
-            <AccountAccessGate>
-              <Routes>
-                <Route path="/" element={<HomePage />} />
-                <Route path="/explore" element={<ExplorePage />} />
-                <Route path="/artists" element={<ArtistsPage />} />
-                <Route path="/social" element={<ProtectedRoute><SocialPage /></ProtectedRoute>} />
-                <Route path="/chat" element={<ProtectedRoute><ChatPage /></ProtectedRoute>} />
-                <Route path="/community" element={<Navigate to="/social" replace />} />
-                <Route path="/artists/:artistId" element={<ArtistDetailPage />} />
-                <Route path="/releases/:releaseId" element={<ReleaseDetailPage />} />
-                <Route path="/playlists/:playlistId" element={<PlaylistPage />} />
-                <Route path="/profile/:userId" element={<ProfilePage />} />
-                <Route path="/auth" element={<AuthPage />} />
-                <Route path="/admin" element={<ProtectedRoute admin><AdminPage /></ProtectedRoute>} />
-              </Routes>
-            </AccountAccessGate>
-          </main>
-        </div>
-      </div>
-    </ShellAccentContext.Provider>
+              <input
+                className="youtube-global-player-progress"
+                type="range"
+                min="0"
+                max={Math.max(progress.duration, 1)}
+                step="1"
+                value={Math.min(progress.current, progress.duration || 0)}
+                onChange={seekTo}
+                aria-label="Posição do clipe"
+              />
+              <div className="youtube-global-player-actions">
+                <button type="button" onClick={() => advanceTrack(-1)} disabled={currentIndex === 0} aria-label="Clipe anterior">⏮</button>
+                <button type="button" onClick={togglePlayback} aria-label={isPlaying ? 'Pausar clipe' : 'Reproduzir clipe'}>
+                  {isPlaying ? '⏸' : '▶'}
+                </button>
+                <button type="button" onClick={() => advanceTrack(1)} disabled={currentIndex >= queue.length - 1} aria-label="Próximo clipe">⏭</button>
+              </div>
+              {playerError && <p role="alert">{playerError}</p>}
+            </div>
+          )}
+          {showInlinePlayer && playerError && (
+            <p className="youtube-global-player-inline-error" role="alert">{playerError}</p>
+          )}
+        </div>,
+        document.body
+      )}
+    </AlbumVideoPlayerContext.Provider>
   );
 }
 
@@ -3522,6 +3817,7 @@ function ArtistCard({ artist }) {
 function ReleaseDetailPage() {
   const { releaseId } = useParams();
   const { user } = useAuth();
+  const { registerAlbum, selectTrack, currentTrack: globalCurrentTrack } = useContext(AlbumVideoPlayerContext);
   const setShellAccent = useContext(ShellAccentContext);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -3552,6 +3848,21 @@ function ReleaseDetailPage() {
     ? releaseInfo.release.cover_url || getReleaseFallbackImage(releaseInfo.release)
     : '';
   const releaseAccent = releaseInfo?.release?.accent_color || releaseInfo?.release?.artist_accent_color || '';
+  const videoTracks = (releaseInfo?.tracks || []).filter((track) => getYoutubeVideoId(track.youtube_url || ''));
+
+  useEffect(() => {
+    if (!releaseInfo?.release || !videoTracks.length) return;
+    registerAlbum(videoTracks.map((track) => ({
+      id: track.id,
+      releaseId: String(releaseId),
+      videoId: getYoutubeVideoId(track.youtube_url || ''),
+      title: track.title,
+      trackNumber: track.track_number,
+      artistName: releaseInfo.release.artist_name,
+      releaseTitle: releaseInfo.release.title,
+      coverUrl: releaseInfo.release.cover_url || getReleaseFallbackImage(releaseInfo.release),
+    })), activeVideoTrackId);
+  }, [releaseId, releaseInfo, activeVideoTrackId, registerAlbum]);
 
   const openReviewModal = useCallback(() => {
     const existingReview = releaseInfo?.reviews?.find(
@@ -3805,11 +4116,13 @@ function ReleaseDetailPage() {
   const { release, tracks, reviews } = releaseInfo;
   const canWrite = isAccountApproved(user);
   const selectedLyricsTrack = tracks.find((track) => track.id === openLyricsTrackId);
-  const videoTracks = tracks.filter((track) => getYoutubeVideoId(track.youtube_url || ''));
-  const activeVideoTrack = videoTracks.find((track) => track.id === activeVideoTrackId) || videoTracks[0];
+  const activeVideoTrack = videoTracks.find((track) => track.id === globalCurrentTrack?.id)
+    || videoTracks.find((track) => track.id === activeVideoTrackId)
+    || videoTracks[0];
   const playTrack = (track) => {
     if (!getYoutubeVideoId(track.youtube_url || '')) return;
     setActiveVideoTrackId(track.id);
+    selectTrack(track.id);
     window.requestAnimationFrame(() => {
       videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
@@ -3987,16 +4300,7 @@ function ReleaseDetailPage() {
           </div>
           <div className="album-videos-player-layout">
             <div className="album-video-player">
-              <div className="album-video-frame">
-                <iframe
-                  key={getYoutubeVideoId(activeVideoTrack.youtube_url)}
-                  src={`https://www.youtube-nocookie.com/embed/${getYoutubeVideoId(activeVideoTrack.youtube_url)}?playsinline=1&rel=0`}
-                  title={`${activeVideoTrack.title} — ${release.title}`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  referrerPolicy="strict-origin-when-cross-origin"
-                  allowFullScreen
-                />
-              </div>
+              <div className="album-video-frame" id="album-video-frame" />
               <div className="album-video-caption">
                 <div>
                   <span>Clipe selecionado</span>
@@ -4015,7 +4319,10 @@ function ReleaseDetailPage() {
                     key={track.id}
                     type="button"
                     className={`album-video-option${isActive ? ' is-active' : ''}`}
-                    onClick={() => setActiveVideoTrackId(track.id)}
+                    onClick={() => {
+                      setActiveVideoTrackId(track.id);
+                      selectTrack(track.id);
+                    }}
                     aria-pressed={isActive}
                   >
                     <span className="album-video-thumbnail">

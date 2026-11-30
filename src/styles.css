@@ -10807,6 +10807,158 @@ body {
   }
 }
 
+.youtube-global-player {
+  position: fixed;
+  z-index: 1000;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--glass-strong);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.youtube-global-player.is-hidden {
+  display: none;
+}
+
+.youtube-global-player.is-inline {
+  border: 0;
+  border-radius: 0;
+  background: #050608;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.youtube-global-player.is-mini {
+  right: 22px;
+  bottom: 22px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+.youtube-global-player-video,
+.youtube-global-player-video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.youtube-global-player.is-mini .youtube-global-player-video {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  background: #050608;
+}
+
+.youtube-global-player-controls {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
+
+.youtube-global-player-track {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.youtube-global-player-track img {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.youtube-global-player-track > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.youtube-global-player-track strong,
+.youtube-global-player-track small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.youtube-global-player-track strong {
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.youtube-global-player-track small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.youtube-global-player-track .youtube-global-player-countdown {
+  color: var(--primary);
+}
+
+.youtube-global-player-progress {
+  width: 100%;
+  height: 4px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.youtube-global-player-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.youtube-global-player-actions button {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--glass-soft);
+  color: var(--text);
+  font-size: 0.95rem;
+}
+
+.youtube-global-player-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.youtube-global-player-controls > p {
+  margin: 0;
+  color: #fb7185;
+  font-size: 0.75rem;
+}
+
+.youtube-global-player-inline-error {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.82);
+  color: #fb7185;
+  font-size: 0.8rem;
+}
+
+@media (max-width: 600px) {
+  .youtube-global-player.is-mini {
+    right: 12px;
+    bottom: 12px;
+    width: min(360px, calc(100vw - 24px));
+  }
+}
+
 /* ==========================================================================
    COR VARIÁVEL NO MODAL DE LETRAS (LYRICS-VIEWER)
    ========================================================================== */
