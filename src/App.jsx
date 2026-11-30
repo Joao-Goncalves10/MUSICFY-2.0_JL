@@ -6660,9 +6660,15 @@ function AdminPage() {
         api.get('/admin/featured'),
         api.get('/genres'),
       ]);
-      setArtistList(artistsRes.data || []);
-      setReleaseList(releasesRes.data || []);
-      setFeaturedList(featuredRes.data || []);
+      if (![artistsRes.data, releasesRes.data, featuredRes.data, genresRes.data].every(Array.isArray)) {
+        throw new Error('O catálogo administrativo retornou dados em um formato inválido.');
+      }
+      setArtistList(artistsRes.data);
+      setReleaseList(releasesRes.data.map((release) => ({
+        ...release,
+        featured_artists: Array.isArray(release.featured_artists) ? release.featured_artists : [],
+      })));
+      setFeaturedList(featuredRes.data);
       setGenreOptions(mergeGenreOptions(genresRes.data));
     } catch (error) {
       console.error(error);
@@ -7158,35 +7164,46 @@ function AdminPage() {
   };
 
   const handleReleaseEdit = async (release) => {
-    const detail = await api.get(`/releases/${release.id}`);
-    const tracks = detail.data.tracks?.map((track) => ({
-      id: track.id,
-      title: track.title || '',
-      duration: track.duration || '',
-      explicit: Boolean(track.explicit),
-      youtube_url: track.youtube_url || '',
-      lyrics: track.lyrics || '',
-      translation: track.translation || '',
-    })) || [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }];
+    setAdminError('');
+    try {
+      const detail = await api.get(`/releases/${release.id}`);
+      const releaseData = detail.data?.release;
+      if (!releaseData) throw new Error('Os dados do lançamento não foram retornados.');
 
-    setReleaseForm({
-      title: detail.data.release.title || '',
-      artist_id: detail.data.release.artist_id ? String(detail.data.release.artist_id) : '',
-      artist_name: detail.data.release.artist_name || '',
-      featured_artist_ids: (detail.data.release.featured_artists || []).map((artist) => String(artist.id)),
-      accent_color: detail.data.release.accent_color || '',
-      cover_url: detail.data.release.cover_url || '',
-      release_type: detail.data.release.release_type || 'Album',
-      release_date: detail.data.release.release_date || '',
-      genre: detail.data.release.genre || '',
-      description: detail.data.release.description || '',
-      tracks,
-    });
-    setMusicBrainzReleaseQuery(detail.data.release.title || '');
-    setMusicBrainzReleaseResults([]);
-    setGenreOptions((current) => mergeGenreOptions([...current, ...splitGenreNames(detail.data.release.genre)]));
-    setEditingReleaseId(release.id);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      const tracks = Array.isArray(detail.data.tracks) && detail.data.tracks.length
+        ? detail.data.tracks.map((track) => ({
+          id: track.id,
+          title: track.title || '',
+          duration: track.duration || '',
+          explicit: Boolean(track.explicit),
+          youtube_url: track.youtube_url || '',
+          lyrics: track.lyrics || '',
+          translation: track.translation || '',
+        }))
+        : [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }];
+
+      setReleaseForm({
+        title: releaseData.title || '',
+        artist_id: releaseData.artist_id ? String(releaseData.artist_id) : '',
+        artist_name: releaseData.artist_name || '',
+        featured_artist_ids: (Array.isArray(releaseData.featured_artists) ? releaseData.featured_artists : [])
+          .map((artist) => String(artist.id)),
+        accent_color: releaseData.accent_color || '',
+        cover_url: releaseData.cover_url || '',
+        release_type: releaseData.release_type || 'Album',
+        release_date: releaseData.release_date || '',
+        genre: releaseData.genre || '',
+        description: releaseData.description || '',
+        tracks,
+      });
+      setMusicBrainzReleaseQuery(releaseData.title || '');
+      setMusicBrainzReleaseResults([]);
+      setGenreOptions((current) => mergeGenreOptions([...current, ...splitGenreNames(releaseData.genre)]));
+      setEditingReleaseId(release.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error) {
+      reportAdminError(error, 'Não foi possível carregar este lançamento para edição.');
+    }
   };
 
   useEffect(() => {
