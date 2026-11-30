@@ -11043,17 +11043,37 @@ body {
   font-size: 0.78rem;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 1024px) {
   .youtube-global-player.is-mini {
-    right: 12px;
-    bottom: 12px;
-    width: min(360px, calc(100vw - 24px));
+    right: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom) + 80px + 10px);
+    left: 50%;
+    width: min(700px, calc(100vw - 36px));
+    transform: translateX(-50%);
   }
 
   .youtube-minimized-player {
-    right: 12px;
-    bottom: 12px;
-    width: min(280px, calc(100vw - 24px));
+    right: auto;
+    bottom: calc(14px + env(safe-area-inset-bottom) + 80px + 10px);
+    left: 50%;
+    width: min(700px, calc(100vw - 36px));
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 600px) {
+  .youtube-global-player.is-mini {
+    bottom: calc(10px + env(safe-area-inset-bottom) + 76px + 8px);
+    width: min(560px, calc(100vw - 24px));
+  }
+
+  .youtube-global-player.is-mini .youtube-global-player-video {
+    display: none;
+  }
+
+  .youtube-minimized-player {
+    bottom: calc(10px + env(safe-area-inset-bottom) + 76px + 8px);
+    width: min(560px, calc(100vw - 24px));
   }
 }
 

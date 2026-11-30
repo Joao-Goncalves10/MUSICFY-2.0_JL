@@ -528,9 +528,9 @@ function AlbumVideoPlayerProvider({ children }) {
       clearAutoAdvance();
       setPlayerError('');
       setProgress({ current: 0, duration: 0 });
-      playerRef.current.cueVideoById(tracks[nextIndex].videoId);
+      if (!isPlayerClosed && !isMinimized) playerRef.current.cueVideoById(tracks[nextIndex].videoId);
     }
-  }, [clearAutoAdvance, setCurrent]);
+  }, [clearAutoAdvance, isMinimized, isPlayerClosed, setCurrent]);
 
   const selectTrack = useCallback((trackId) => {
     const nextIndex = queueRef.current.findIndex((track) => track.id === trackId);
@@ -544,7 +544,9 @@ function AlbumVideoPlayerProvider({ children }) {
     setHasStarted(true);
     setIsMinimized(false);
     setIsPlayerClosed(false);
-    if (playerRef.current) playerRef.current.loadVideoById(queueRef.current[nextIndex].videoId);
+    window.requestAnimationFrame(() => {
+      playerRef.current?.loadVideoById(queueRef.current[nextIndex]?.videoId);
+    });
   }, [clearAutoAdvance, setCurrent]);
 
   const advanceTrack = useCallback((direction = 1) => {
@@ -576,10 +578,12 @@ function AlbumVideoPlayerProvider({ children }) {
 
   const closePlayer = useCallback(() => {
     clearAutoAdvance();
-    playerRef.current?.stopVideo();
+    playerRef.current?.pauseVideo();
+    playerRef.current?.seekTo(0, true);
     hasStartedRef.current = false;
     setHasStarted(false);
     setIsPlaying(false);
+    setIsMinimized(false);
     setIsPlayerClosed(true);
     setProgress({ current: 0, duration: 0 });
   }, [clearAutoAdvance]);
@@ -680,6 +684,13 @@ function AlbumVideoPlayerProvider({ children }) {
   }, [pathname, isInline, currentTrack]);
 
   useEffect(() => {
+    if (!isInline || !isPlayerClosed || !currentTrack) return;
+    setIsPlayerClosed(false);
+    const videoId = currentTrack.videoId;
+    window.requestAnimationFrame(() => playerRef.current?.cueVideoById(videoId));
+  }, [isInline, isPlayerClosed, currentTrack]);
+
+  useEffect(() => {
     if (!isInline) {
       setInlineBounds(null);
       return undefined;
@@ -689,13 +700,24 @@ function AlbumVideoPlayerProvider({ children }) {
       const frame = document.getElementById('album-video-frame');
       if (!frame) return;
       const rect = frame.getBoundingClientRect();
-      setInlineBounds({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+      setInlineBounds((current) => (
+        current
+        && current.left === rect.left
+        && current.top === rect.top
+        && current.width === rect.width
+        && current.height === rect.height
+          ? current
+          : { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
+      ));
     };
 
+    const observer = new MutationObserver(updateBounds);
+    observer.observe(document.body, { childList: true, subtree: true });
     updateBounds();
     window.addEventListener('resize', updateBounds);
     window.addEventListener('scroll', updateBounds, true);
     return () => {
+      observer.disconnect();
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
     };
@@ -788,6 +810,9 @@ function AlbumVideoPlayerProvider({ children }) {
             title="Restaurar player"
           >
             ▶
+          </button>
+          <button type="button" onClick={closePlayer} aria-label="Fechar player" title="Fechar">
+            ×
           </button>
         </div>,
         document.body
