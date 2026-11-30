@@ -440,6 +440,93 @@ const requestMusicBrainz = (url) => {
   return request;
 };
 
+app.get('/api/admin/lyrics/search', requireAuth, requireAdmin, async (req, res) => {
+  const artist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
+  const track = typeof req.query.track === 'string' ? req.query.track.trim() : '';
+  const album = typeof req.query.album === 'string' ? req.query.album.trim() : '';
+  const duration = Number(req.query.duration || 0);
+
+  if (!artist || artist.length > 150 || !track || track.length > 150) {
+    return res.status(400).json({ error: 'Informe o nome do artista e da faixa.' });
+  }
+
+  const params = new URLSearchParams({ artist_name: artist, track_name: track });
+  if (album) params.set('album_name', album.slice(0, 150));
+  if (Number.isFinite(duration) && duration > 0) params.set('duration', String(Math.round(duration)));
+
+  try {
+    const exactResponse = await fetch(`https://lrclib.net/api/get?${params}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Musicfy/2.0.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (exactResponse.ok) {
+      const data = await exactResponse.json();
+      if (data.plainLyrics || data.syncedLyrics) {
+        return res.json({
+          lyrics: data.plainLyrics || data.syncedLyrics,
+          source: 'LRCLIB',
+        });
+      }
+    }
+
+    const searchParams = new URLSearchParams({ q: `${artist} ${track}` });
+    const searchResponse = await fetch(`https://lrclib.net/api/search?${searchParams}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Musicfy/2.0.0' },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!searchResponse.ok) throw new Error(`LRCLIB responded with HTTP ${searchResponse.status}.`);
+
+    const results = await searchResponse.json();
+    const match = (Array.isArray(results) ? results : []).find((item) => item.plainLyrics || item.syncedLyrics);
+    if (!match) return res.status(404).json({ error: 'Letra não encontrada no LRCLIB para esta faixa.' });
+
+    return res.json({
+      lyrics: match.plainLyrics || match.syncedLyrics,
+      source: 'LRCLIB',
+    });
+  } catch (error) {
+    console.error('LRCLIB lookup failed:', error.message);
+    return res.status(502).json({ error: 'Não foi possível consultar letras agora. Tente novamente.' });
+  }
+});
+
+app.post('/api/admin/lyrics/translate', requireAuth, requireAdmin, async (req, res) => {
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 15000) {
+    return res.status(400).json({ error: 'Informe a letra para traduzir, com até 15000 caracteres.' });
+  }
+
+  const translateUrl = (process.env.LIBRETRANSLATE_URL || 'https://libretranslate.com').replace(/\/$/, '');
+  const body = {
+    q: text,
+    source: 'auto',
+    target: 'pt',
+    format: 'text',
+  };
+  if (process.env.LIBRETRANSLATE_API_KEY) body.api_key = process.env.LIBRETRANSLATE_API_KEY;
+
+  try {
+    const response = await fetch(`${translateUrl}/translate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30000),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(data?.error || `LibreTranslate responded with HTTP ${response.status}.`);
+    }
+    if (!data?.translatedText) {
+      throw new Error('LibreTranslate did not return translated text.');
+    }
+    return res.json({ translation: data.translatedText, source: 'LibreTranslate' });
+  } catch (error) {
+    console.error('LibreTranslate lookup failed:', error.message);
+    return res.status(502).json({ error: 'Não foi possível traduzir a letra agora. Configure LIBRETRANSLATE_URL/API_KEY ou tente novamente.' });
+  }
+});
+
 const musicBrainzQuerySpecialCharacters = '+-!(){}[]^"~*?:\\/&|';
 const escapeMusicBrainzQuery = (value) => Array.from(value, (character) => (
   musicBrainzQuerySpecialCharacters.includes(character) ? `\\${character}` : character

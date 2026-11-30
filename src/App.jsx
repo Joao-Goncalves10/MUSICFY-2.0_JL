@@ -3284,7 +3284,7 @@ function ArtistDetailPage() {
               <p className="eyebrow">Conheça a discografia</p>
               <h2>Lançamentos populares</h2>
             </div>
-            <ReleaseCarousel releases={popularAlbums} />
+            <PopularReleaseList releases={popularAlbums} />
           </section>
         )}
         {artistReleases.length ? (
@@ -3342,6 +3342,53 @@ function ReleaseCard({ release, showListen = false, showRating = false }) {
         {showListen && <span className="listen-album-btn"><span aria-hidden="true">▶</span> Ouvir álbum</span>}
       </div>
     </Link>
+  );
+}
+
+function PopularReleaseList({ releases }) {
+  return (
+    <div className="artist-popular-release-list">
+      {releases.map((release, index) => {
+        const artistNames = [
+          release.artist_name,
+          ...(release.featured_artists || []).map((artist) => artist.name),
+        ].filter((name, nameIndex, names) => name && names.indexOf(name) === nameIndex);
+        const hasRating = Number(release.review_count || 0) > 0
+          && release.avg_rating !== null
+          && release.avg_rating !== undefined;
+
+        return (
+          <Link
+            key={release.id}
+            to={`/releases/${release.id}`}
+            className="artist-release-row"
+            style={{ '--release-accent': release.accent_color || release.artist_accent_color || '#31b6c5' }}
+          >
+            <span className="artist-release-rank">{index + 1}</span>
+            <img
+              src={release.cover_url || getReleaseFallbackImage(release)}
+              onError={(event) => handleImageError(event, getReleaseFallbackImage(release))}
+              alt=""
+            />
+            <span className="artist-release-copy">
+              <strong>{release.title}</strong>
+              <small>
+                {artistNames.join(' feat. ') || 'Artista'}
+                <span aria-hidden="true">•</span>
+                {release.release_date || 'Data não informada'}
+                {hasRating && (
+                  <>
+                    <span aria-hidden="true">•</span>
+                    ★ {Number(release.avg_rating).toFixed(1)}
+                  </>
+                )}
+              </small>
+            </span>
+            <span className="artist-release-open" aria-hidden="true">Abrir ›</span>
+          </Link>
+        );
+      })}
+    </div>
   );
 }
 
@@ -5797,6 +5844,7 @@ function AdminPage() {
   const [isSearchingMusicBrainzArtists, setIsSearchingMusicBrainzArtists] = useState(false);
   const [isSearchingMusicBrainzReleases, setIsSearchingMusicBrainzReleases] = useState(false);
   const [loadingMusicBrainzReleaseId, setLoadingMusicBrainzReleaseId] = useState('');
+  const [loadingLyricsTrackIndexes, setLoadingLyricsTrackIndexes] = useState([]);
   const [artistForm, setArtistForm] = useState({ name: '', bio: '', image_url: '', banner_url: '', genres: '', accent_color: '' });
   const [releaseForm, setReleaseForm] = useState({
     title: '',
@@ -6013,6 +6061,80 @@ function AdminPage() {
       ...prev,
       tracks: prev.tracks.map((track, trackIndex) => (trackIndex === index ? { ...track, [field]: value } : track)),
     }));
+  };
+
+  const setTrackLyricsLoading = (index, isLoading) => {
+    setLoadingLyricsTrackIndexes((current) => (
+      isLoading
+        ? [...new Set([...current, index])]
+        : current.filter((trackIndex) => trackIndex !== index)
+    ));
+  };
+
+  const searchTrackLyrics = async (index) => {
+    const track = releaseForm.tracks[index];
+    if (!track?.title?.trim()) {
+      setAdminError('Informe o nome da faixa antes de buscar a letra.');
+      return;
+    }
+    if (!releaseForm.artist_name?.trim()) {
+      setAdminError('Selecione o artista antes de buscar a letra.');
+      return;
+    }
+
+    const durationParts = String(track.duration || '').split(':').map((part) => Number(part));
+    const durationSeconds = durationParts.length === 2
+      ? (durationParts[0] * 60) + durationParts[1]
+      : durationParts.length === 3
+        ? (durationParts[0] * 3600) + (durationParts[1] * 60) + durationParts[2]
+        : 0;
+
+    setAdminError('');
+    setAdminNotice('');
+    setTrackLyricsLoading(index, true);
+    try {
+      const response = await api.get('/admin/lyrics/search', {
+        params: {
+          artist: releaseForm.artist_name,
+          track: track.title,
+          album: releaseForm.title,
+          duration: durationSeconds,
+        },
+      });
+      const lyrics = response.data?.lyrics?.trim();
+      if (!lyrics) throw new Error('A resposta não contém a letra.');
+      if (track.lyrics?.trim() && !window.confirm('Substituir a letra original já preenchida pela letra encontrada?')) return;
+      updateTrack(index, 'lyrics', lyrics);
+      setAdminNotice('Letra encontrada no LRCLIB e adicionada ao cadastro.');
+    } catch (error) {
+      reportAdminError(error, 'Não foi possível encontrar ou carregar a letra.');
+    } finally {
+      setTrackLyricsLoading(index, false);
+    }
+  };
+
+  const translateTrackLyrics = async (index) => {
+    const track = releaseForm.tracks[index];
+    if (!track?.lyrics?.trim()) {
+      setAdminError('Preencha ou busque a letra original antes de traduzir.');
+      return;
+    }
+
+    setAdminError('');
+    setAdminNotice('');
+    setTrackLyricsLoading(index, true);
+    try {
+      const response = await api.post('/admin/lyrics/translate', { text: track.lyrics });
+      const translation = response.data?.translation?.trim();
+      if (!translation) throw new Error('A resposta não contém a tradução.');
+      if (track.translation?.trim() && !window.confirm('Substituir a tradução já preenchida pela nova tradução?')) return;
+      updateTrack(index, 'translation', translation);
+      setAdminNotice('Tradução concluída pelo LibreTranslate.');
+    } catch (error) {
+      reportAdminError(error, 'Não foi possível traduzir a letra.');
+    } finally {
+      setTrackLyricsLoading(index, false);
+    }
   };
 
   const toggleReleaseGenre = (genre) => {
@@ -6782,6 +6904,24 @@ function AdminPage() {
                   <summary>Letra, tradução e link do YouTube</summary>
                   <div className="track-editor-extra">
                     <input aria-label={`Link do YouTube da faixa ${index + 1}`} value={track.youtube_url} onChange={(e) => updateTrack(index, 'youtube_url', e.target.value)} placeholder="Link do YouTube" />
+                    <div className="track-editor-lyrics-actions">
+                      <button
+                        type="button"
+                        className="ghost-btn compact-btn"
+                        onClick={() => searchTrackLyrics(index)}
+                        disabled={loadingLyricsTrackIndexes.includes(index)}
+                      >
+                        {loadingLyricsTrackIndexes.includes(index) ? 'Buscando…' : 'Buscar letra'}
+                      </button>
+                      <button
+                        type="button"
+                        className="ghost-btn compact-btn"
+                        onClick={() => translateTrackLyrics(index)}
+                        disabled={loadingLyricsTrackIndexes.includes(index)}
+                      >
+                        {loadingLyricsTrackIndexes.includes(index) ? 'Traduzindo…' : 'Traduzir para pt-BR'}
+                      </button>
+                    </div>
                     <div className="track-editor-lyrics-grid">
                       <label>
                         Letra original
