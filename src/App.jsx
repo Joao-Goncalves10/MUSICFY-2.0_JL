@@ -481,6 +481,8 @@ function AlbumVideoPlayerProvider({ children }) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [isPlayerClosed, setIsPlayerClosed] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [progress, setProgress] = useState({ current: 0, duration: 0 });
   const [playerError, setPlayerError] = useState('');
@@ -540,6 +542,8 @@ function AlbumVideoPlayerProvider({ children }) {
     setCurrent(queueRef.current, nextIndex);
     hasStartedRef.current = true;
     setHasStarted(true);
+    setIsMinimized(false);
+    setIsPlayerClosed(false);
     if (playerRef.current) playerRef.current.loadVideoById(queueRef.current[nextIndex].videoId);
   }, [clearAutoAdvance, setCurrent]);
 
@@ -554,6 +558,8 @@ function AlbumVideoPlayerProvider({ children }) {
     setCurrent(queueRef.current, nextIndex);
     hasStartedRef.current = true;
     setHasStarted(true);
+    setIsMinimized(false);
+    setIsPlayerClosed(false);
     if (playerRef.current) playerRef.current.loadVideoById(nextTrack.videoId);
   }, [clearAutoAdvance, setCurrent]);
 
@@ -567,6 +573,16 @@ function AlbumVideoPlayerProvider({ children }) {
     setHasStarted(true);
     playerRef.current.playVideo();
   }, [currentTrack, isPlaying]);
+
+  const closePlayer = useCallback(() => {
+    clearAutoAdvance();
+    playerRef.current?.stopVideo();
+    hasStartedRef.current = false;
+    setHasStarted(false);
+    setIsPlaying(false);
+    setIsPlayerClosed(true);
+    setProgress({ current: 0, duration: 0 });
+  }, [clearAutoAdvance]);
 
   useEffect(() => {
     if (!queue.length) return undefined;
@@ -690,8 +706,9 @@ function AlbumVideoPlayerProvider({ children }) {
     playerRef.current?.seekTo(nextTime, true);
     setProgress((current) => ({ ...current, current: nextTime }));
   };
-  const showInlinePlayer = isInline && inlineBounds;
-  const showMiniPlayer = !isInline && hasStarted && currentTrack;
+  const showInlinePlayer = isInline && inlineBounds && !isMinimized && !isPlayerClosed;
+  const showMiniPlayer = !isInline && hasStarted && currentTrack && !isMinimized && !isPlayerClosed;
+  const showMinimizedPlayer = isMinimized && hasStarted && currentTrack && !isPlayerClosed;
   const rootStyle = showInlinePlayer
     ? {
       left: `${inlineBounds.left}px`,
@@ -717,13 +734,19 @@ function AlbumVideoPlayerProvider({ children }) {
           <div className="youtube-global-player-video" ref={playerHostRef} />
           {showMiniPlayer && (
             <div className="youtube-global-player-controls">
-              <div className="youtube-global-player-track">
-                <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
-                <span>
-                  <strong>{currentTrack.title}</strong>
-                  <small>{currentTrack.artistName} · {currentTrack.releaseTitle}</small>
-                  {countdown > 0 && <small className="youtube-global-player-countdown">Próximo clipe em {countdown}s</small>}
-                </span>
+              <div className="youtube-global-player-toolbar">
+                <div className="youtube-global-player-track">
+                  <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
+                  <span>
+                    <strong>{currentTrack.title}</strong>
+                    <small>{currentTrack.artistName} · {currentTrack.releaseTitle}</small>
+                    {countdown > 0 && <small className="youtube-global-player-countdown">Próximo clipe em {countdown}s</small>}
+                  </span>
+                </div>
+                <div className="youtube-global-player-window-actions">
+                  <button type="button" onClick={() => setIsMinimized(true)} aria-label="Minimizar player" title="Minimizar">−</button>
+                  <button type="button" onClick={closePlayer} aria-label="Fechar player" title="Fechar">×</button>
+                </div>
               </div>
               <input
                 className="youtube-global-player-progress"
@@ -748,6 +771,24 @@ function AlbumVideoPlayerProvider({ children }) {
           {showInlinePlayer && playerError && (
             <p className="youtube-global-player-inline-error" role="alert">{playerError}</p>
           )}
+        </div>,
+        document.body
+      )}
+      {showMinimizedPlayer && createPortal(
+        <div className="youtube-minimized-player">
+          <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
+          <span>
+            <strong>{currentTrack.title}</strong>
+            <small>{isPlaying ? 'Reproduzindo' : 'Player minimizado'}</small>
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsMinimized(false)}
+            aria-label="Restaurar player"
+            title="Restaurar player"
+          >
+            ▶
+          </button>
         </div>,
         document.body
       )}
