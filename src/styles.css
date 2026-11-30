@@ -3741,7 +3741,7 @@ textarea {
 
 .profile-page .profile-tabs button.is-active {
   border-color: var(--line);
-  background: linear-gradient(135deg, #3dffb159, #1d9fff70);
+  background: linear-gradient(135deg, #00ff98d6, #1d75ff);
   color: var(--text);
 }
 
