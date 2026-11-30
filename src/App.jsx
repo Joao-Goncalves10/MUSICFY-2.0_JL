@@ -4391,7 +4391,12 @@ function ReleaseDetailPage() {
               </button>
             )}
             {canWrite && (
-              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>
+              <button
+                className="track-link-btn share-action-btn"
+                type="button"
+                aria-label="Compartilhar lançamento no chat"
+                onClick={() => navigate(`/chat?release=${release.id}`)}
+              >
                 <ShareActionIcon />
               </button>
             )}
