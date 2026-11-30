@@ -11934,7 +11934,7 @@ body {
 .review-modal .review-rating-slider {
   height: 8px;
   border-radius: 99px;
-  background: linear-gradient(90deg, #ed777d, #eab66b 48%, #83d6a5);
+  background: linear-gradient(90deg, #ff1f2b, #ffad36 48%, #32ff86);
 }
 .review-modal .review-rating-slider::-webkit-slider-runnable-track { height: 8px; border-radius: 99px; }
 .review-modal .review-rating-slider::-webkit-slider-thumb {
