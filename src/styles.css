@@ -12232,7 +12232,8 @@ body {
   backdrop-filter: blur(8px) saturate(120%);
   -webkit-backdrop-filter: blur(8px) saturate(120%);
   padding: clamp(12px, 3vw, 28px);
-  z-index: 120;
+  /* O player global do YouTube fica em 1000; o review precisa cobri-lo. */
+  z-index: 1200;
 }
 
 /* Panel: opaque, no transparency */
