@@ -13701,3 +13701,37 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .review-backdrop, .review-modal { animation: none; }
 }
+
+
+/* Scroll performance: keep the glass aesthetic without blurring every pixel while scrolling. */
+@media (min-width: 701px) {
+  .glass-panel {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+}
+
+@media (max-width: 700px) {
+  body { background-attachment: scroll; }
+  .glass-panel,
+  .topbar,
+  .side-dock,
+  .youtube-global-player {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-panel { box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08); }
+}
+
+/* Long repeated sections can be skipped until they approach the viewport. */
+.feed-list > *,
+.tracklist > .track-item,
+.listing-grid > *,
+.release-list > * {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 150px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar { transition: none; }
+}

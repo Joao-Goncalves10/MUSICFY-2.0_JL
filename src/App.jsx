@@ -711,7 +711,11 @@ function AlbumVideoPlayerProvider({ children }) {
       return undefined;
     }
 
+    let measureFrame = null;
     const updateBounds = () => {
+      if (measureFrame) return;
+      measureFrame = window.requestAnimationFrame(() => {
+        measureFrame = null;
       const frame = document.getElementById('album-video-frame');
       if (!frame) return;
       const rect = frame.getBoundingClientRect();
@@ -724,15 +728,22 @@ function AlbumVideoPlayerProvider({ children }) {
           ? current
           : { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
       ));
+      });
     };
 
-    const observer = new MutationObserver(updateBounds);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const frame = document.getElementById('album-video-frame');
+    const resizeObserver = frame && 'ResizeObserver' in window
+      ? new ResizeObserver(updateBounds)
+      : null;
+    if (frame) resizeObserver?.observe(frame);
     updateBounds();
+    const initialMeasure = window.setTimeout(updateBounds, 0);
     window.addEventListener('resize', updateBounds);
     window.addEventListener('scroll', updateBounds, true);
     return () => {
-      observer.disconnect();
+      resizeObserver?.disconnect();
+      window.clearTimeout(initialMeasure);
+      if (measureFrame) window.cancelAnimationFrame(measureFrame);
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
     };
@@ -950,9 +961,13 @@ function Navbar({ theme, onToggleTheme }) {
   const [results, setResults] = useState([]);
   const [isTopbarHidden, setIsTopbarHidden] = useState(false);
   const lastScrollY = useRef(0);
+  const scrollFrameRef = useRef(null);
 
   useEffect(() => {
     const handleScroll = () => {
+      if (scrollFrameRef.current) return;
+      scrollFrameRef.current = window.requestAnimationFrame(() => {
+        scrollFrameRef.current = null;
       const currentScrollY = window.scrollY;
       if (currentScrollY > lastScrollY.current && currentScrollY > 60) {
         setIsTopbarHidden(true);
@@ -960,10 +975,14 @@ function Navbar({ theme, onToggleTheme }) {
         setIsTopbarHidden(false);
       }
       lastScrollY.current = currentScrollY > 0 ? currentScrollY : 0;
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current);
+    };
   }, []);
 
   useEffect(() => {
