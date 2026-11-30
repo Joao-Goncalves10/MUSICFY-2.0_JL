@@ -497,33 +497,54 @@ app.post('/api/admin/lyrics/translate', requireAuth, requireAdmin, async (req, r
     return res.status(400).json({ error: 'Informe a letra para traduzir, com até 15000 caracteres.' });
   }
 
-  const translateUrl = (process.env.LIBRETRANSLATE_URL || 'https://libretranslate.com').replace(/\/$/, '');
-  const body = {
-    q: text,
-    source: 'auto',
-    target: 'pt',
-    format: 'text',
-  };
-  if (process.env.LIBRETRANSLATE_API_KEY) body.api_key = process.env.LIBRETRANSLATE_API_KEY;
-
   try {
-    const response = await fetch(`${translateUrl}/translate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(body),
+    const requestedSource = typeof req.body?.source === 'string' ? req.body.source.trim().toLowerCase() : '';
+    const supportedSources = new Set(['en', 'es', 'fr', 'it', 'de', 'ja', 'ko', 'ru', 'pt']);
+    const source = supportedSources.has(requestedSource) ? requestedSource : 'en';
+    const params = new URLSearchParams({
+      q: text,
+      langpair: `${source}|pt-BR`,
+    });
+
+    const response = await fetch(`https://api.mymemory.translated.net/get?${params}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'Musicfy/2.0.0' },
       signal: AbortSignal.timeout(30000),
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) {
-      throw new Error(data?.error || `LibreTranslate responded with HTTP ${response.status}.`);
+      throw new Error(data?.responseDetails || `MyMemory responded with HTTP ${response.status}.`);
     }
-    if (!data?.translatedText) {
-      throw new Error('LibreTranslate did not return translated text.');
+    if (data?.quotaFinished) {
+      throw new Error('MyMemory daily quota was reached.');
     }
-    return res.json({ translation: data.translatedText, source: 'LibreTranslate' });
+    const translation = typeof data?.responseData?.translatedText === 'string'
+      ? data.responseData.translatedText.trim()
+      : '';
+    if (!translation) throw new Error('MyMemory did not return translated text.');
+    return res.json({ translation, source: 'MyMemory' });
   } catch (error) {
-    console.error('LibreTranslate lookup failed:', error.message);
-    return res.status(502).json({ error: 'Não foi possível traduzir a letra agora. Configure LIBRETRANSLATE_URL/API_KEY ou tente novamente.' });
+    console.error('MyMemory translation lookup failed:', error.message);
+
+    if (process.env.LIBRETRANSLATE_URL && process.env.LIBRETRANSLATE_API_KEY) {
+      try {
+        const translateUrl = process.env.LIBRETRANSLATE_URL.replace(/\/$/, '');
+        const body = { q: text, source: 'auto', target: 'pt', format: 'text', api_key: process.env.LIBRETRANSLATE_API_KEY };
+        const fallbackResponse = await fetch(`${translateUrl}/translate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(30000),
+        });
+        const fallbackData = await fallbackResponse.json().catch(() => null);
+        if (fallbackResponse.ok && fallbackData?.translatedText) {
+          return res.json({ translation: fallbackData.translatedText, source: 'LibreTranslate' });
+        }
+      } catch (fallbackError) {
+        console.error('LibreTranslate fallback lookup failed:', fallbackError.message);
+      }
+    }
+
+    return res.status(502).json({ error: 'Não foi possível traduzir a letra agora. Tente novamente.' });
   }
 });
 

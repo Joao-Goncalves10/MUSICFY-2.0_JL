@@ -6833,7 +6833,21 @@ textarea {
 .track-editor-lyrics-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   gap: 8px;
+}
+
+.track-editor-language-select {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.track-editor-language-select select {
+  min-height: 38px;
+  padding: 7px 32px 7px 10px;
 }
 
 .track-editor-lyrics-grid label {

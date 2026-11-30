@@ -5845,6 +5845,7 @@ function AdminPage() {
   const [isSearchingMusicBrainzReleases, setIsSearchingMusicBrainzReleases] = useState(false);
   const [loadingMusicBrainzReleaseId, setLoadingMusicBrainzReleaseId] = useState('');
   const [loadingLyricsTrackIndexes, setLoadingLyricsTrackIndexes] = useState([]);
+  const [lyricsTranslationSource, setLyricsTranslationSource] = useState('en');
   const [artistForm, setArtistForm] = useState({ name: '', bio: '', image_url: '', banner_url: '', genres: '', accent_color: '' });
   const [releaseForm, setReleaseForm] = useState({
     title: '',
@@ -6124,12 +6125,15 @@ function AdminPage() {
     setAdminNotice('');
     setTrackLyricsLoading(index, true);
     try {
-      const response = await api.post('/admin/lyrics/translate', { text: track.lyrics });
+      const response = await api.post('/admin/lyrics/translate', {
+        text: track.lyrics,
+        source: lyricsTranslationSource,
+      });
       const translation = response.data?.translation?.trim();
       if (!translation) throw new Error('A resposta não contém a tradução.');
       if (track.translation?.trim() && !window.confirm('Substituir a tradução já preenchida pela nova tradução?')) return;
       updateTrack(index, 'translation', translation);
-      setAdminNotice('Tradução concluída pelo LibreTranslate.');
+      setAdminNotice(`Tradução concluída pelo ${response.data?.source || 'MyMemory'}.`);
     } catch (error) {
       reportAdminError(error, 'Não foi possível traduzir a letra.');
     } finally {
@@ -6905,6 +6909,24 @@ function AdminPage() {
                   <div className="track-editor-extra">
                     <input aria-label={`Link do YouTube da faixa ${index + 1}`} value={track.youtube_url} onChange={(e) => updateTrack(index, 'youtube_url', e.target.value)} placeholder="Link do YouTube" />
                     <div className="track-editor-lyrics-actions">
+                      <label className="track-editor-language-select">
+                        Idioma original
+                        <select
+                          value={lyricsTranslationSource}
+                          onChange={(event) => setLyricsTranslationSource(event.target.value)}
+                          aria-label="Idioma original da letra"
+                        >
+                          <option value="en">Inglês</option>
+                          <option value="es">Espanhol</option>
+                          <option value="fr">Francês</option>
+                          <option value="it">Italiano</option>
+                          <option value="de">Alemão</option>
+                          <option value="ja">Japonês</option>
+                          <option value="ko">Coreano</option>
+                          <option value="ru">Russo</option>
+                          <option value="pt">Português</option>
+                        </select>
+                      </label>
                       <button
                         type="button"
                         className="ghost-btn compact-btn"
