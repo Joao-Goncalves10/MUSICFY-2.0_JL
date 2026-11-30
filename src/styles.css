@@ -717,7 +717,7 @@ select option:checked {
 .login-pill {
   display: inline-flex;
   align-items: center;
-  background: linear-gradient(135deg, rgba(116, 224, 166, 0.96), rgba(69, 172, 130, 0.96));
+  background: linear-gradient(135deg,#6cff92,#006bff);
   color: #071914 !important;
   box-shadow: 0 12px 26px rgba(92, 200, 150, 0.28);
   padding: 0.68rem 1.15rem !important;
@@ -737,10 +737,10 @@ select option:checked {
   white-space: nowrap;
 }
 
-.topbar-account .logout-btn:hover {
+/* .topbar-account .logout-btn:hover {
   border-color: var(--primary);
   background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
-}
+} */
 
 .logout-btn,
 .primary-btn,
@@ -762,7 +762,7 @@ select option:checked {
 }
 
 .primary-btn {
-  background: linear-gradient(135deg, rgba(116, 224, 166, 0.96), rgba(69, 172, 130, 0.96));
+  background: linear-gradient(135deg,#6cff92,#006bff);
   color: #071914;
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.6),
@@ -2356,8 +2356,8 @@ select option:checked {
   border: 1px solid var(--line);
   border-radius: 28px;
   background:
-    radial-gradient(circle at 82% 18%, rgba(139,92,246,0.24), transparent 30%),
-    linear-gradient(135deg, rgba(37,99,235,0.18), rgba(236,72,153,0.12), rgba(16,185,129,0.12)),
+    radial-gradient(circle at 82% 18%, rgba(92, 115, 246, 0.24), transparent 30%),
+    linear-gradient(135deg, rgba(37, 229, 235, 0.18), rgba(72, 187, 236, 0.12), rgba(16,185,129,0.12)),
     var(--glass);
   box-shadow: var(--shadow);
 }
@@ -2499,8 +2499,8 @@ select option:checked {
   border-radius: 30px;
   background:
     radial-gradient(circle at 82% 18%, rgba(147, 226, 187, 0.24), transparent 28%),
-    radial-gradient(circle at 66% 110%, rgba(110, 169, 242, 0.2), transparent 38%),
-    linear-gradient(118deg, rgba(20, 45, 39, 0.95), rgba(20, 31, 39, 0.92) 58%, rgba(27, 35, 51, 0.94));
+    radial-gradient(circle at 66% 110%, rgba(110, 224, 242, 0.2), transparent 38%),
+    linear-gradient(118deg, rgba(27, 93, 77, 0.95), rgba(32, 35, 71, 0.92) 58%, rgba(33, 48, 76, 0.94));
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -2697,7 +2697,7 @@ select option:checked {
   border: 1px solid rgba(155, 229, 199, 0.22);
   border-radius: 999px;
   color: var(--primary);
-  background: rgba(155, 229, 199, 0.08);
+  background: linear-gradient(135deg,#6cff92,#006bff);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -10130,6 +10130,7 @@ textarea {
 
 :root[data-theme="light"] .topbar .theme-toggle,
 :root[data-theme="light"] .topbar .notification-trigger,
+:root[data-theme="light"] .topbar .chat-nav-trigger,
 :root[data-theme="light"] .topbar .logout-btn {
   border-color: var(--control-border);
   background: rgba(35, 57, 78, 0.045);
@@ -10138,6 +10139,7 @@ textarea {
 
 :root[data-theme="light"] .topbar .theme-toggle:hover,
 :root[data-theme="light"] .topbar .notification-trigger:hover,
+:root[data-theme="light"] .topbar .chat-nav-trigger:hover,
 :root[data-theme="light"] .topbar .logout-btn:hover {
   border-color: rgba(38, 63, 86, 0.22);
   background: rgba(35, 57, 78, 0.09);
@@ -10574,7 +10576,7 @@ body {
 
 :root[data-theme="light"] .genre-track .genre-pill.is-selected {
   color: #ffffff;
-  background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+  background: linear-gradient(135deg,#6cff92,#006bff);
 }
 
 /* Corrige modais (Avaliação e Popovers) no modo claro */
@@ -10600,7 +10602,7 @@ body {
 /* Corrige botões de ação da topbar (Entrar / Sair) */
 :root[data-theme="light"] .topbar .login-pill {
   color: #ffffff !important;
-  background: linear-gradient(135deg, var(--primary), var(--primary-strong));
+  background: linear-gradient(135deg,#6cff92,#006bff);
 }
 
 
