@@ -216,7 +216,6 @@ select {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.3);
   color: var(--text);
 }
 
@@ -739,8 +738,8 @@ select option:checked {
 }
 
 .topbar-account .logout-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--glass-soft));
 }
 
 .logout-btn,
@@ -760,10 +759,6 @@ select option:checked {
   background: linear-gradient(180deg, #ffffff61, rgba(255,255,255,0.12));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.8),
-    inset 0 -12px 18px rgba(255,255,255,0.08),
-    0 10px 20px rgba(42, 73, 126, 0.08);
 }
 
 .primary-btn {
@@ -1677,7 +1672,7 @@ select option:checked {
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
   color: #fff;
-  background: rgba(10, 12, 18, 0.62);
+  background: #0a0c1245;
   backdrop-filter: blur(12px);
   cursor: pointer;
   transition: background 180ms ease, transform 180ms ease;
@@ -1696,7 +1691,7 @@ select option:checked {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 50%;
   color: #fff;
-  background: rgba(8, 10, 16, 0.52);
+  background: #0a0c1245;
   backdrop-filter: blur(12px);
   cursor: pointer;
 }
@@ -1705,7 +1700,7 @@ select option:checked {
 .home-featured-autoplay:focus-visible {
   outline: 2px solid rgba(255, 255, 255, 0.8);
   outline-offset: 2px;
-  background: rgba(8, 10, 16, 0.82);
+  background: #0a0c1245;
 }
 
 .home-featured-autoplay span {
@@ -1734,7 +1729,7 @@ select option:checked {
 
 .home-featured-arrow:hover {
   transform: translateY(-50%) scale(1.06);
-  background: rgba(10, 12, 18, 0.88);
+  background: #0a0c1245;
 }
 
 .home-featured-arrow.is-previous {
@@ -1755,7 +1750,7 @@ select option:checked {
   padding: 9px 11px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 999px;
-  background: rgba(8, 10, 16, 0.4);
+  background: #0a0c1245;
   backdrop-filter: blur(12px);
 }
 
@@ -6069,12 +6064,19 @@ textarea {
 }
 
 .release-view .track-like-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 38px;
   height: 38px;
   min-height: 38px;
   padding: 0;
-  font-size: 1.45rem;
-  line-height: 1;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--glass-soft);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 160ms ease, background 160ms ease, border-color 160ms ease;
 }
 
 .release-view .track-like-btn:hover {
@@ -12357,7 +12359,7 @@ body {
 .story-theme-pill,
 .review-options-toggle {
   transition:
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform translateY(-1px),
     box-shadow 180ms ease,
     background 180ms ease,
     border-color 180ms ease,
@@ -12413,7 +12415,7 @@ body {
 /* Curtir: mesmo realce rosa para resenhas e faixas */
 .review-like-btn:hover:not(:disabled),
 .release-view .track-like-btn:hover {
-  transform: scale(1.06);
+  transform: translateY(-1px);
   border-color: rgba(255, 107, 145, 0.36);
   background: rgba(255, 107, 145, 0.1);
   color: #ff6b91;
