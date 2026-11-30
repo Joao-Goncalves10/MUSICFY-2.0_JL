@@ -3916,6 +3916,8 @@ function ReleaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [releaseInfo, setReleaseInfo] = useState(null);
+  const [releaseLoadError, setReleaseLoadError] = useState('');
+  const [isLoadingRelease, setIsLoadingRelease] = useState(true);
   const [reviewText, setReviewText] = useState('');
   const [reviewGifUrl, setReviewGifUrl] = useState('');
   const [rating, setRating] = useState(8);
@@ -3978,26 +3980,56 @@ function ReleaseDetailPage() {
     return () => setShellAccent('');
   }, [releaseAccent, setShellAccent]);
 
-  const load = async () => {
-    const releaseRes = await api.get(`/releases/${releaseId}`);
-    setReleaseInfo(releaseRes.data);
+  const load = async (isCurrent = () => true) => {
+    setReleaseLoadError('');
+    setIsLoadingRelease(true);
+    try {
+      const releaseRes = await api.get(`/releases/${releaseId}`);
+      const data = releaseRes.data;
+      if (!data?.release || !Array.isArray(data.tracks) || !Array.isArray(data.reviews)) {
+        throw new Error('Os dados deste álbum estão incompletos.');
+      }
+      if (!isCurrent()) return;
 
-    if (user) {
-      const [playlistsRes, profileRes, preSaveRes] = await Promise.all([
-        api.get('/playlists').catch(() => ({ data: [] })),
-        api.get(`/profile/${user.id}`).catch(() => ({ data: { favorites: [] } })),
-        api.get(`/pre-saves/${releaseId}`).catch(() => ({ data: { saved: false } })),
-      ]);
+      setReleaseInfo({
+        ...data,
+        release: {
+          ...data.release,
+          featured_artists: Array.isArray(data.release.featured_artists) ? data.release.featured_artists : [],
+        },
+      });
 
-      setPlaylists(playlistsRes.data || []);
-      setSelectedPlaylistId((playlistsRes.data || [])[0]?.id || '');
-      setFavoriteTrackIds((profileRes.data?.favorites || []).map((item) => item.track_id));
-      setPreSaved(Boolean(preSaveRes.data?.saved));
+      if (user) {
+        const [playlistsRes, profileRes, preSaveRes] = await Promise.all([
+          api.get('/playlists').catch(() => ({ data: [] })),
+          api.get(`/profile/${user.id}`).catch(() => ({ data: { favorites: [] } })),
+          api.get(`/pre-saves/${releaseId}`).catch(() => ({ data: { saved: false } })),
+        ]);
+        if (!isCurrent()) return;
+
+        const playlistsData = Array.isArray(playlistsRes.data) ? playlistsRes.data : [];
+        const favoriteData = Array.isArray(profileRes.data?.favorites) ? profileRes.data.favorites : [];
+        setPlaylists(playlistsData);
+        setSelectedPlaylistId(playlistsData[0]?.id || '');
+        setFavoriteTrackIds(favoriteData.map((item) => item.track_id));
+        setPreSaved(Boolean(preSaveRes.data?.saved));
+      }
+    } catch (error) {
+      console.error('Falha ao carregar o álbum.', error);
+      if (isCurrent()) {
+        setReleaseInfo(null);
+        setReleaseLoadError(error.response?.data?.error || error.message || 'Não foi possível carregar este álbum.');
+      }
+    } finally {
+      if (isCurrent()) setIsLoadingRelease(false);
     }
   };
 
   useEffect(() => {
-    load();
+    let active = true;
+    setReleaseInfo(null);
+    void load(() => active);
+    return () => { active = false; };
   }, [releaseId, user]);
 
   useEffect(() => {
@@ -4206,7 +4238,13 @@ function ReleaseDetailPage() {
     }) : current);
   };
 
-  if (!releaseInfo) return <div className="loading-panel">Carregando lançamento…</div>;
+  if (!releaseInfo) {
+    return (
+      <div className="loading-panel" role={releaseLoadError ? 'alert' : 'status'}>
+        {releaseLoadError || (isLoadingRelease ? 'Carregando álbum…' : 'Não foi possível carregar este álbum.')}
+      </div>
+    );
+  }
 
   const { release, tracks, reviews } = releaseInfo;
   const canWrite = isAccountApproved(user);
@@ -6660,15 +6698,9 @@ function AdminPage() {
         api.get('/admin/featured'),
         api.get('/genres'),
       ]);
-      if (![artistsRes.data, releasesRes.data, featuredRes.data, genresRes.data].every(Array.isArray)) {
-        throw new Error('O catálogo administrativo retornou dados em um formato inválido.');
-      }
-      setArtistList(artistsRes.data);
-      setReleaseList(releasesRes.data.map((release) => ({
-        ...release,
-        featured_artists: Array.isArray(release.featured_artists) ? release.featured_artists : [],
-      })));
-      setFeaturedList(featuredRes.data);
+      setArtistList(artistsRes.data || []);
+      setReleaseList(releasesRes.data || []);
+      setFeaturedList(featuredRes.data || []);
       setGenreOptions(mergeGenreOptions(genresRes.data));
     } catch (error) {
       console.error(error);
@@ -7164,46 +7196,35 @@ function AdminPage() {
   };
 
   const handleReleaseEdit = async (release) => {
-    setAdminError('');
-    try {
-      const detail = await api.get(`/releases/${release.id}`);
-      const releaseData = detail.data?.release;
-      if (!releaseData) throw new Error('Os dados do lançamento não foram retornados.');
+    const detail = await api.get(`/releases/${release.id}`);
+    const tracks = detail.data.tracks?.map((track) => ({
+      id: track.id,
+      title: track.title || '',
+      duration: track.duration || '',
+      explicit: Boolean(track.explicit),
+      youtube_url: track.youtube_url || '',
+      lyrics: track.lyrics || '',
+      translation: track.translation || '',
+    })) || [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }];
 
-      const tracks = Array.isArray(detail.data.tracks) && detail.data.tracks.length
-        ? detail.data.tracks.map((track) => ({
-          id: track.id,
-          title: track.title || '',
-          duration: track.duration || '',
-          explicit: Boolean(track.explicit),
-          youtube_url: track.youtube_url || '',
-          lyrics: track.lyrics || '',
-          translation: track.translation || '',
-        }))
-        : [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }];
-
-      setReleaseForm({
-        title: releaseData.title || '',
-        artist_id: releaseData.artist_id ? String(releaseData.artist_id) : '',
-        artist_name: releaseData.artist_name || '',
-        featured_artist_ids: (Array.isArray(releaseData.featured_artists) ? releaseData.featured_artists : [])
-          .map((artist) => String(artist.id)),
-        accent_color: releaseData.accent_color || '',
-        cover_url: releaseData.cover_url || '',
-        release_type: releaseData.release_type || 'Album',
-        release_date: releaseData.release_date || '',
-        genre: releaseData.genre || '',
-        description: releaseData.description || '',
-        tracks,
-      });
-      setMusicBrainzReleaseQuery(releaseData.title || '');
-      setMusicBrainzReleaseResults([]);
-      setGenreOptions((current) => mergeGenreOptions([...current, ...splitGenreNames(releaseData.genre)]));
-      setEditingReleaseId(release.id);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch (error) {
-      reportAdminError(error, 'Não foi possível carregar este lançamento para edição.');
-    }
+    setReleaseForm({
+      title: detail.data.release.title || '',
+      artist_id: detail.data.release.artist_id ? String(detail.data.release.artist_id) : '',
+      artist_name: detail.data.release.artist_name || '',
+      featured_artist_ids: (detail.data.release.featured_artists || []).map((artist) => String(artist.id)),
+      accent_color: detail.data.release.accent_color || '',
+      cover_url: detail.data.release.cover_url || '',
+      release_type: detail.data.release.release_type || 'Album',
+      release_date: detail.data.release.release_date || '',
+      genre: detail.data.release.genre || '',
+      description: detail.data.release.description || '',
+      tracks,
+    });
+    setMusicBrainzReleaseQuery(detail.data.release.title || '');
+    setMusicBrainzReleaseResults([]);
+    setGenreOptions((current) => mergeGenreOptions([...current, ...splitGenreNames(detail.data.release.genre)]));
+    setEditingReleaseId(release.id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   useEffect(() => {
