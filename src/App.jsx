@@ -147,17 +147,47 @@ const AccentPicker = ({ label, value, onChange }) => (
   </fieldset>
 );
 
-const formatFeedDate = (value) => {
-  if (!value) return '';
-  const dateValue = String(value);
-  const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(dateValue)
-    ? `${dateValue}T12:00:00`
-    : dateValue.replace(' ', 'T');
-  const parsedDate = new Date(normalizedDate);
+const parseDisplayDate = (value) => {
+  if (value == null || value === '') return null;
+
+  const rawValue = String(value).trim();
+  const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(rawValue);
+  const normalizedValue = isDateOnly
+    ? `${rawValue}T00:00:00Z`
+    : rawValue.replace(' ', 'T');
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalizedValue);
+  const parsedDate = value instanceof Date
+    ? value
+    : new Date(isDateOnly || hasTimezone ? normalizedValue : `${normalizedValue}Z`);
+
   return Number.isNaN(parsedDate.getTime())
-    ? String(value)
-    : parsedDate.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
+    ? null
+    : { date: parsedDate, timeZone: isDateOnly ? 'UTC' : 'America/Sao_Paulo', isDateOnly };
 };
+
+const getDateTimeAttribute = (value) => parseDisplayDate(value)?.date.toISOString();
+
+const formatDate = (value, includeTime = false) => {
+  const parsedValue = parseDisplayDate(value);
+  if (!parsedValue) return value == null || value === '' ? '' : String(value);
+
+  const options = {
+    timeZone: parsedValue.timeZone,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  };
+  if (includeTime && !parsedValue.isDateOnly) {
+    options.hour = '2-digit';
+    options.minute = '2-digit';
+    options.hourCycle = 'h23';
+  }
+
+  return parsedValue.date.toLocaleString('pt-BR', options);
+};
+
+const formatFeedDate = (value) => formatDate(value);
+const formatDateTime = (value) => formatDate(value, true);
 
 const handleImageError = (event, fallbackImage) => {
   const image = event.currentTarget;
@@ -2909,27 +2939,6 @@ function ChatPage() {
     || conversations.find((contact) => String(contact.id) === String(activeUserId))
     || contactResults.find((contact) => String(contact.id) === String(activeUserId));
 
-  const formatMessageTime = (value) => {
-    if (!value) return '';
-    const rawValue = String(value).trim();
-    // O backend usa dateStrings:true e o banco retorna UTC sem o sufixo Z.
-    // Sem explicitar o fuso, o navegador interpreta o horário como local e o chat fica adiantado.
-    const normalizedValue = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(rawValue)
-      ? `${rawValue.replace(' ', 'T')}Z`
-      : rawValue.replace(' ', 'T');
-    const parsedDate = new Date(normalizedValue);
-    return Number.isNaN(parsedDate.getTime())
-      ? String(value)
-      : parsedDate.toLocaleString('pt-BR', {
-        timeZone: 'America/Sao_Paulo',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-  };
-
   return (
     <div className="content-stack chat-page">
       <header className="chat-page-heading">
@@ -3088,7 +3097,7 @@ function ChatPage() {
                           </span>
                         </Link>
                       )}
-                      <time>{formatMessageTime(message.created_at)}</time>
+                      <time dateTime={getDateTimeAttribute(message.created_at)}>{formatDateTime(message.created_at)}</time>
                     </article>
                   );
                 }) : (
@@ -3341,7 +3350,7 @@ function ReleaseCard({ release, showListen = false, showRating = false }) {
         <span>{release.release_type}</span>
         <h3>{release.title}</h3>
         <p>{releaseArtistNames.join(' feat. ') || 'Artista'}</p>
-        <small>{release.release_date}</small>
+        <small>{formatDate(release.release_date) || 'Data não informada'}</small>
         {showRating && (
           <span className="release-card-rating" aria-label={hasRating ? `Média de nota ${Number(release.avg_rating).toFixed(1)}` : 'Sem avaliações'}>
             <span aria-hidden="true">★</span>
@@ -3385,7 +3394,7 @@ function PopularReleaseList({ releases }) {
               <small>
                 {artistNames.join(' feat. ') || 'Artista'}
                 <span aria-hidden="true">•</span>
-                {release.release_date || 'Data não informada'}
+                {formatDate(release.release_date) || 'Data não informada'}
                 {hasRating && (
                   <>
                     <span aria-hidden="true">•</span>
@@ -3856,11 +3865,7 @@ function ReleaseDetailPage() {
     setOpenLyricsTrackId(track.id);
   };
   const isFutureRelease = new Date(release.release_date) > new Date();
-  const formattedReleaseDate = release.release_date ? new Date(release.release_date + 'T00:00:00').toLocaleDateString('pt-BR', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-  }) : 'Data indisponível';
+  const formattedReleaseDate = formatDate(release.release_date) || 'Data indisponível';
 
   const deleteRelease = async () => {
     const confirmed = window.confirm(
@@ -4489,7 +4494,7 @@ function ReleaseDetailPage() {
                   <img src={review.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt={review.username} />
                   <div>
                     <strong>{review.username}</strong>
-                    <span>{review.created_at}</span>
+                    <time dateTime={getDateTimeAttribute(review.created_at)}>{formatDateTime(review.created_at)}</time>
                   </div>
                 </Link>
                 <RatingBadge value={review.rating} />
@@ -5649,7 +5654,7 @@ function ProfilePage() {
                     )}
                     {review.gif_url && <ReviewGif src={review.gif_url} />}
                     <div className="profile-review-footer">
-                      <small>{review.created_at}</small>
+                      <small><time dateTime={getDateTimeAttribute(review.created_at)}>{formatDateTime(review.created_at)}</time></small>
                       <div className="profile-review-actions">
                         <ReviewLikeButton review={review} user={user} />
                         <ReviewExtraActions>
@@ -7613,7 +7618,7 @@ function AdminPage() {
                     <strong>{adminUser.full_name || adminUser.username}</strong>
                     <small>@{adminUser.username} · {adminUser.email}</small>
                     <p>{adminUser.bio || 'Sem biografia cadastrada.'}</p>
-                    <small>Cadastro: {new Date(adminUser.created_at).toLocaleDateString('pt-BR')}</small>
+                    <small>Cadastro: <time dateTime={getDateTimeAttribute(adminUser.created_at)}>{formatDate(adminUser.created_at)}</time></small>
                   </div>
                   <div className="admin-list-actions">
                     <Link to={`/profile/${adminUser.id}`} className="secondary-btn compact-btn">Ver perfil</Link>
