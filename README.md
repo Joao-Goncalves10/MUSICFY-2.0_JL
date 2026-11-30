@@ -140,7 +140,7 @@ The command imports artists, genres, artist-genre relationships, releases, and t
 
 User passwords are stored as bcrypt hashes. Reviews and their likes use `reviews` and `review_likes`; track favorites use `favorites`. Playlists, playlist tracks, pre-saves, notifications, and featured releases are persisted in their corresponding tables. A new database is seeded with roles, the configured admin account, a demo user, artists, releases, and tracks.
 
-User follow relationships are stored in `user_follows`, artist follows in `artist_follows`, and in-app notifications in `notifications`. The authenticated social page searches public profiles; user/artist follows and review likes require a signed-in user. Public profile pages include follower/following lists and social counts. Notifications are polled while signed in and can be marked as read individually or all at once. Review GIFs are stored in `review_media`.
+User follow relationships are stored in `user_follows`, artist follows in `artist_follows`, and in-app notifications in `notifications`. The authenticated social page searches public profiles; user/artist follows and review likes require a signed-in user. Public profile pages include follower/following lists and social counts. Account settings let the signed-in user change their login email or password after confirming the current password; Google-linked accounts retain their provider link when the Musicfy email changes. Google-only users must first create a Musicfy password through password recovery. Notifications are polled while signed in and can be marked as read individually or all at once. Review GIFs are stored in `review_media`.
 
 Additional content endpoints (writes require an admin token):
 
@@ -154,6 +154,7 @@ Additional content endpoints (writes require an admin token):
 Social endpoints:
 
 - `GET /api/users?q=...` — search public profiles (authentication required)
+- `PUT /api/users/me/account` — change the login email and/or password after confirming the current password
 - `POST /api/users/:userId/follow` and `DELETE /api/users/:userId/follow` — follow or unfollow a user (authentication required)
 - `GET /api/users/:userId/followers` and `GET /api/users/:userId/following` — list profile connections
 - `GET /api/profile/:userId` — read a public profile, including reviews, playlists, favorites, and follow state

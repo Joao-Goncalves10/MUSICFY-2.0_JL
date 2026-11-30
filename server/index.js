@@ -702,6 +702,22 @@ async function initializeDatabase() {
   if (!favoriteTrackColumn) {
     await execDb('ALTER TABLE users ADD COLUMN favorite_track_id BIGINT UNSIGNED NULL');
   }
+  const googleSubColumn = await getDb(`
+    SELECT COLUMN_NAME
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND COLUMN_NAME = 'google_sub'
+  `);
+  if (!googleSubColumn) {
+    await execDb('ALTER TABLE users ADD COLUMN google_sub VARCHAR(191) CHARACTER SET ascii COLLATE ascii_bin NULL');
+  }
+  const googleSubIndex = await getDb(`
+    SELECT INDEX_NAME
+    FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users' AND INDEX_NAME = 'uq_users_google_sub'
+  `);
+  if (!googleSubIndex) {
+    await execDb('ALTER TABLE users ADD UNIQUE INDEX uq_users_google_sub (google_sub)');
+  }
   const favoriteTrackIndex = await getDb(`
     SELECT INDEX_NAME
     FROM information_schema.STATISTICS
@@ -1254,11 +1270,22 @@ app.get('/api/auth/google/callback', async (req, res) => {
     if (!tokenResponse.ok || !tokenData.access_token) throw new Error('Google token exchange failed');
     const profileResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${tokenData.access_token}` } });
     const profile = await profileResponse.json();
-    if (!profileResponse.ok || !profile.email || (profile.email_verified !== true && profile.email_verified !== 'true')) {
+    if (!profileResponse.ok || !profile.email || typeof profile.sub !== 'string'
+      || (profile.email_verified !== true && profile.email_verified !== 'true')) {
       throw new Error('Google profile unavailable or email not verified');
     }
     const email = profile.email.trim().toLowerCase();
-    let user = await getDb('SELECT * FROM users WHERE email = ?', [email]);
+    let user = await getDb('SELECT * FROM users WHERE google_sub = ?', [profile.sub]);
+    if (!user) {
+      user = await getDb('SELECT * FROM users WHERE email = ?', [email]);
+      if (user?.google_sub && user.google_sub !== profile.sub) {
+        throw new Error('Google account is already linked to another profile.');
+      }
+      if (user && !user.google_sub) {
+        await runDb('UPDATE users SET google_sub = ? WHERE id = ?', [profile.sub, user.id]);
+        user = await getDb('SELECT * FROM users WHERE id = ?', [user.id]);
+      }
+    }
     if (!user) {
       const base = (email.split('@')[0] || 'musicfy').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 24) || 'musicfy';
       let username = base; let suffix = 1;
@@ -1269,7 +1296,7 @@ app.get('/api/auth/google/callback', async (req, res) => {
       );
       if (!approvalSetting) throw new Error('Registration approval setting is missing.');
       const isApproved = approvalSetting.setting_value === '1' ? 0 : 1;
-      const result = await runDb(`INSERT INTO users (username, full_name, email, password_hash, avatar_url, bio, \`role\`, is_approved) VALUES (?, ?, ?, ?, ?, ?, 'USER', ?)`, [username, profile.name || username, email, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), profile.picture || null, 'Conta criada com o Google.', isApproved]);
+      const result = await runDb(`INSERT INTO users (username, full_name, email, google_sub, password_hash, avatar_url, bio, \`role\`, is_approved) VALUES (?, ?, ?, ?, ?, ?, ?, 'USER', ?)`, [username, profile.name || username, email, profile.sub, bcrypt.hashSync(crypto.randomBytes(24).toString('hex'), 10), profile.picture || null, 'Conta criada com o Google.', isApproved]);
       user = await getDb('SELECT * FROM users WHERE id = ?', [result.id]);
     }
     const token = sendToken(user);
@@ -1387,10 +1414,16 @@ app.post('/api/auth/register', async (req, res) => {
 
 app.post('/api/auth/login', async (req, res) => {
   try {
-    const { username, password } = req.body;
-    const user = await getDb('SELECT * FROM users WHERE username = ?', [username]);
+    const loginIdentifier = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!loginIdentifier || !password) {
+      return res.status(400).json({ error: 'Informe seu nome de usuário ou e-mail e sua senha.' });
+    }
+    const user = loginIdentifier.includes('@')
+      ? await getDb('SELECT * FROM users WHERE email = ?', [loginIdentifier.toLowerCase()])
+      : await getDb('SELECT * FROM users WHERE username = ?', [loginIdentifier]);
     if (!user || !bcrypt.compareSync(password, user.password_hash)) {
-      return res.status(401).json({ error: 'Invalid username or password.' });
+      return res.status(401).json({ error: 'Nome de usuário/e-mail ou senha inválidos.' });
     }
 
     const token = sendToken(user);
@@ -2723,6 +2756,105 @@ app.put('/api/users/me', requireAuth, async (req, res) => {
   await runDb(`UPDATE users SET ${updateFields}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`, updateValues);
   const user = await getDb('SELECT * FROM users WHERE id = ?', [req.user.id]);
   return res.json({ user: normalizeUser(user) });
+});
+
+app.put('/api/users/me/account', requireAuth, async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const currentPassword = typeof req.body?.current_password === 'string' ? req.body.current_password : '';
+  const newPassword = typeof req.body?.new_password === 'string' ? req.body.new_password : '';
+  const confirmPassword = typeof req.body?.confirm_password === 'string' ? req.body.confirm_password : '';
+
+  if (!email || email.length > 191 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ error: 'Informe um endereço de e-mail válido.' });
+  }
+  if (!currentPassword) {
+    return res.status(400).json({ error: 'Informe sua senha atual para confirmar as alterações.' });
+  }
+  if (newPassword && newPassword.length < 6) {
+    return res.status(400).json({ error: 'A nova senha deve ter pelo menos 6 caracteres.' });
+  }
+  if (newPassword && newPassword !== confirmPassword) {
+    return res.status(400).json({ error: 'A confirmação da nova senha não corresponde.' });
+  }
+  if (!newPassword && confirmPassword) {
+    return res.status(400).json({ error: 'Informe a nova senha para confirmar a alteração.' });
+  }
+
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const [accountRows] = await connection.execute(
+      'SELECT email, password_hash FROM users WHERE id = ? FOR UPDATE',
+      [req.user.id]
+    );
+    const account = accountRows[0];
+    if (!account) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ error: 'Conta não encontrada.' });
+    }
+    if (!bcrypt.compareSync(currentPassword, account.password_hash)) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(401).json({ error: 'Senha atual incorreta.' });
+    }
+
+    const emailChanged = email !== String(account.email || '').toLowerCase();
+    if (!emailChanged && !newPassword) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(400).json({ error: 'Informe um novo e-mail ou uma nova senha.' });
+    }
+    if (emailChanged) {
+      const [existingEmailRows] = await connection.execute(
+        'SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1',
+        [email, req.user.id]
+      );
+      if (existingEmailRows[0]) {
+        await connection.rollback();
+        transactionStarted = false;
+        return res.status(409).json({ error: 'Este e-mail já está sendo usado por outra conta.' });
+      }
+    }
+
+    const updates = [];
+    const values = [];
+    if (emailChanged) {
+      updates.push('email = ?');
+      values.push(email);
+    }
+    if (newPassword) {
+      updates.push('password_hash = ?');
+      values.push(bcrypt.hashSync(newPassword, 10));
+    }
+    values.push(req.user.id);
+    await connection.execute(
+      `UPDATE users SET ${updates.join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      values
+    );
+    await connection.execute('DELETE FROM password_reset_tokens WHERE user_id = ?', [req.user.id]);
+    await connection.commit();
+    transactionStarted = false;
+
+    const updatedUser = await getDb('SELECT * FROM users WHERE id = ?', [req.user.id]);
+    return res.json({ user: normalizeUser(updatedUser) });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error('Failed to roll back account credential update:', rollbackError);
+      }
+    }
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ error: 'Este e-mail já está sendo usado por outra conta.' });
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
 });
 
 app.get('/api/explore', optionalAuth, async (req, res) => {

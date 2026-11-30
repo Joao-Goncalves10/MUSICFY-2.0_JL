@@ -4712,7 +4712,7 @@ function PlaylistPage() {
 
 function ProfilePage() {
   const { userId } = useParams();
-  const { user } = useAuth();
+  const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const [profileSearchParams] = useSearchParams();
   const [profile, setProfile] = useState(null);
@@ -4720,6 +4720,9 @@ function ProfilePage() {
   const [profileImageUploads, setProfileImageUploads] = useState(0);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileSaveError, setProfileSaveError] = useState('');
+  const [accountSettingsError, setAccountSettingsError] = useState('');
+  const [accountSettingsNotice, setAccountSettingsNotice] = useState('');
+  const [isSavingAccountSettings, setIsSavingAccountSettings] = useState(false);
   const [favoriteTrackQuery, setFavoriteTrackQuery] = useState('');
   const [favoriteTrackResults, setFavoriteTrackResults] = useState([]);
   const [selectedFavoriteTrack, setSelectedFavoriteTrack] = useState(null);
@@ -4730,6 +4733,12 @@ function ProfilePage() {
     profileSearchParams.get('tab') === 'playlists' ? 'playlists' : 'overview'
   ));
   const [form, setForm] = useState({ username: '', full_name: '', bio: '', avatar_url: '', banner_url: '', favorite_track_id: '' });
+  const [accountForm, setAccountForm] = useState({
+    email: user?.email || '',
+    current_password: '',
+    new_password: '',
+    confirm_password: '',
+  });
   const [playlistName, setPlaylistName] = useState('');
   const [playlistDescription, setPlaylistDescription] = useState('');
   const [playlistCoverUrl, setPlaylistCoverUrl] = useState('');
@@ -4771,6 +4780,10 @@ function ProfilePage() {
   useEffect(() => {
     loadProfile();
   }, [userId, user]);
+
+  useEffect(() => {
+    setAccountForm((current) => ({ ...current, email: user?.email || '' }));
+  }, [user?.email]);
 
   useEffect(() => {
     const query = favoriteTrackQuery.trim();
@@ -4849,6 +4862,28 @@ function ProfilePage() {
       setProfileSaveError(error.response?.data?.error || 'Não foi possível salvar as alterações do perfil.');
     } finally {
       setIsSavingProfile(false);
+    }
+  };
+
+  const saveAccountSettings = async (event) => {
+    event.preventDefault();
+    setAccountSettingsError('');
+    setAccountSettingsNotice('');
+    setIsSavingAccountSettings(true);
+    try {
+      const response = await api.put('/users/me/account', accountForm);
+      updateUser({ email: response.data.user.email });
+      setAccountForm({
+        email: response.data.user.email,
+        current_password: '',
+        new_password: '',
+        confirm_password: '',
+      });
+      setAccountSettingsNotice('Dados de login atualizados.');
+    } catch (error) {
+      setAccountSettingsError(error.response?.data?.error || 'Não foi possível atualizar os dados de login.');
+    } finally {
+      setIsSavingAccountSettings(false);
     }
   };
 
@@ -5225,6 +5260,60 @@ function ProfilePage() {
           <button type="button" className="primary-btn" disabled={profileImageUploads > 0 || isSavingProfile} onClick={saveProfile}>
             {isSavingProfile ? 'Salvando…' : 'Salvar alterações'}
           </button>
+          <form className="profile-account-settings" onSubmit={saveAccountSettings}>
+            <div>
+              <h4>Acesso e segurança</h4>
+              <p>Confirme sua senha atual para trocar o e-mail ou a senha de login.</p>
+              <p>Contas que entram somente com Google precisam usar “Esqueci a senha” para criar uma senha do Musicfy antes de alterar estes dados.</p>
+            </div>
+            <div className="profile-account-settings-grid">
+              <label className="auth-field">
+                E-mail de login
+                <input
+                  type="email"
+                  autoComplete="email"
+                  value={accountForm.email}
+                  onChange={(event) => setAccountForm((current) => ({ ...current, email: event.target.value }))}
+                  required
+                />
+              </label>
+              <label className="auth-field">
+                Senha atual
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={accountForm.current_password}
+                  onChange={(event) => setAccountForm((current) => ({ ...current, current_password: event.target.value }))}
+                  required
+                />
+              </label>
+              <label className="auth-field">
+                Nova senha (opcional)
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={accountForm.new_password}
+                  onChange={(event) => setAccountForm((current) => ({ ...current, new_password: event.target.value }))}
+                />
+              </label>
+              <label className="auth-field">
+                Confirme a nova senha
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  value={accountForm.confirm_password}
+                  onChange={(event) => setAccountForm((current) => ({ ...current, confirm_password: event.target.value }))}
+                />
+              </label>
+            </div>
+            {accountSettingsError && <p className="error-text" role="alert">{accountSettingsError}</p>}
+            {accountSettingsNotice && <p className="auth-registration-note" role="status">{accountSettingsNotice}</p>}
+            <button type="submit" className="secondary-btn" disabled={isSavingAccountSettings}>
+              {isSavingAccountSettings ? 'Atualizando…' : 'Atualizar dados de login'}
+            </button>
+          </form>
         </div>
       )}
 
@@ -5739,8 +5828,8 @@ function AuthPage() {
             </>
           )}
 
-          <label className="auth-field">Nome de usuário
-            <input autoComplete="username" placeholder="Seu nome de usuário" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
+          <label className="auth-field">{mode === 'login' ? 'Nome de usuário ou e-mail' : 'Nome de usuário'}
+            <input autoComplete="username" placeholder={mode === 'login' ? 'Seu usuário ou e-mail' : 'Seu nome de usuário'} value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
           </label>
           <label className="auth-field">Senha
             <div className="password-field"><input type={showPassword ? 'text' : 'password'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} placeholder="Sua senha" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required /><button type="button" className="password-toggle" onClick={() => setShowPassword((value) => !value)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>{showPassword ? '◉' : '◌'}</button></div>

@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
   username VARCHAR(191) NOT NULL,
   full_name VARCHAR(191) NOT NULL,
   email VARCHAR(191) NOT NULL,
+  google_sub VARCHAR(191) CHARACTER SET ascii COLLATE ascii_bin NULL,
   password_hash VARCHAR(255) NOT NULL,
   avatar_url VARCHAR(512) NULL,
   banner_url VARCHAR(512) NULL,
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS users (
   PRIMARY KEY (id),
   UNIQUE KEY uq_users_username (username),
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_google_sub (google_sub),
   KEY idx_users_favorite_track_id (favorite_track_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
