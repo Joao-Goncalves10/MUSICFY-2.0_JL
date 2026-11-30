@@ -653,6 +653,17 @@ function AlbumVideoPlayerProvider({ children }) {
   }, [hasStarted]);
 
   useEffect(() => {
+    if (isInline || !currentTrack || !playerRef.current || !window.YT?.PlayerState) return;
+    const state = playerRef.current.getPlayerState();
+    const { PLAYING, PAUSED, ENDED } = window.YT.PlayerState;
+    if (![PLAYING, PAUSED, ENDED].includes(state)) return;
+
+    hasStartedRef.current = true;
+    setHasStarted(true);
+    setIsPlaying(state === PLAYING);
+  }, [pathname, isInline, currentTrack]);
+
+  useEffect(() => {
     if (!isInline) {
       setInlineBounds(null);
       return undefined;
