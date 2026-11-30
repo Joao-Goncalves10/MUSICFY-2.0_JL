@@ -789,10 +789,9 @@ select option:checked {
 .profile-tabs button:hover,
 .auth-toggle button:hover {
   transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255,255,255,0.8),
-    inset 0 -12px 18px rgba(255,255,255,0.08),
-    0 16px 28px rgba(36, 72, 126, 0.12);
+  background: var(--glass-soft);
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
+
 }
 
 .page-shell {
@@ -2697,7 +2696,7 @@ select option:checked {
   border: 1px solid rgba(155, 229, 199, 0.22);
   border-radius: 999px;
   color: var(--primary);
-  background: linear-gradient(135deg,#6cff92,#006bff);
+  background: linear-gradient(135deg, #8fffaa5c, #8fffaa5c);
   font-size: 0.8rem;
   font-weight: 700;
 }
@@ -10367,7 +10366,7 @@ textarea {
 
 :root[data-theme="light"] .home-feed-tabs button.is-active {
   color: #fff;
-  background: linear-gradient(135deg, #3679c9, #6558b8);
+  background: linear-gradient(135deg, #00da9b, #0093d6);
   box-shadow: 0 5px 14px rgba(64,91,170,0.2);
 }
 
