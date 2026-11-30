@@ -3743,6 +3743,7 @@ textarea {
   border-color: var(--line);
   background: linear-gradient(135deg, #00ff98d6, #1d75ff);
   color: var(--text);
+  font-weight: bolder;
 }
 
 .profile-overview,
