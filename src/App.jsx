@@ -488,6 +488,7 @@ function AlbumVideoPlayerProvider({ children }) {
   const [playerError, setPlayerError] = useState('');
   const playerRef = useRef(null);
   const queueRef = useRef([]);
+  const pendingAlbumQueueRef = useRef([]);
   const currentIndexRef = useRef(0);
   const hasStartedRef = useRef(false);
   const countdownTimerRef = useRef(null);
@@ -515,8 +516,11 @@ function AlbumVideoPlayerProvider({ children }) {
   const registerAlbum = useCallback((tracks, preferredTrackId) => {
     if (!tracks.length) return;
 
+    pendingAlbumQueueRef.current = tracks;
     const previousQueue = queueRef.current;
     const sameAlbum = previousQueue[0]?.releaseId === tracks[0].releaseId;
+    if (previousQueue.length && !sameAlbum && hasStartedRef.current) return;
+
     const previousTrackId = sameAlbum ? previousQueue[currentIndexRef.current]?.id : null;
     let nextIndex = tracks.findIndex((track) => track.id === previousTrackId);
     if (nextIndex < 0) nextIndex = tracks.findIndex((track) => track.id === preferredTrackId);
@@ -533,19 +537,28 @@ function AlbumVideoPlayerProvider({ children }) {
   }, [clearAutoAdvance, isMinimized, isPlayerClosed, setCurrent]);
 
   const selectTrack = useCallback((trackId) => {
-    const nextIndex = queueRef.current.findIndex((track) => track.id === trackId);
+    let selectedQueue = queueRef.current;
+    let nextIndex = selectedQueue.findIndex((track) => track.id === trackId);
+    if (nextIndex < 0) {
+      selectedQueue = pendingAlbumQueueRef.current;
+      nextIndex = selectedQueue.findIndex((track) => track.id === trackId);
+    }
     if (nextIndex < 0) return;
 
     clearAutoAdvance();
     setPlayerError('');
     setProgress({ current: 0, duration: 0 });
-    setCurrent(queueRef.current, nextIndex);
+    pendingAlbumQueueRef.current = selectedQueue;
+    setCurrent(selectedQueue, nextIndex);
     hasStartedRef.current = true;
     setHasStarted(true);
     setIsMinimized(false);
     setIsPlayerClosed(false);
+    const selectedTrack = selectedQueue[nextIndex];
     window.requestAnimationFrame(() => {
-      playerRef.current?.loadVideoById(queueRef.current[nextIndex]?.videoId);
+      if (queueRef.current[currentIndexRef.current]?.id === selectedTrack.id) {
+        playerRef.current?.loadVideoById(selectedTrack.videoId);
+      }
     });
   }, [clearAutoAdvance, setCurrent]);
 
@@ -798,7 +811,10 @@ function AlbumVideoPlayerProvider({ children }) {
         document.body
       )}
       {showMinimizedPlayer && createPortal(
-        <div className="youtube-minimized-player">
+        <div
+          className="youtube-minimized-player"
+          style={{ '--player-accent': currentTrack.accentColor || '#31b6c5' }}
+        >
           <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
           <span>
             <strong>{currentTrack.title}</strong>
