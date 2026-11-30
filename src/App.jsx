@@ -4349,13 +4349,12 @@ function ReleaseDetailPage() {
                 className="track-link-btn release-videos-link"
                 onClick={() => videoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               >
-                ▶ Ver videoclipes <span>{videoTracks.length}</span>
+                ▶ Clipes <span>{videoTracks.length}</span>
               </button>
             )}
             {canWrite && (
               <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>
                 <ShareActionIcon />
-                Compartilhar
               </button>
             )}
             {/* {canWrite && (
@@ -4365,7 +4364,7 @@ function ReleaseDetailPage() {
             )} */}
             {user?.role === 'ADMIN' && (
               <Link to={`/admin?editRelease=${release.id}`} className="secondary-btn edit-release-action">
-                Editar álbum
+                <EditActionIcon />
               </Link>
             )}
             {user?.role === 'ADMIN' && (
