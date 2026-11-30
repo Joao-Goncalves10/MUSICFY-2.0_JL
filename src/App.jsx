@@ -430,13 +430,15 @@ export default function App() {
 
 function AppContent({ theme, onToggleTheme }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const [shellAccent, setShellAccent] = useState('');
+  const isAuthRoute = pathname === '/auth';
 
   return (
     <AlbumVideoPlayerProvider>
       <ShellAccentContext.Provider value={setShellAccent}>
         <div
-          className={`app-shell${shellAccent ? ' has-shell-accent' : ''}`}
+          className={`app-shell${shellAccent ? ' has-shell-accent' : ''}${isAuthRoute ? ' is-auth-route' : ''}`}
           style={shellAccent ? { '--shell-accent': shellAccent } : undefined}
         >
           <Navbar theme={theme} onToggleTheme={onToggleTheme} />
