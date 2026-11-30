@@ -12535,9 +12535,9 @@ body {
 }
 
 .review-track-rating-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(220px, 1.2fr);
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: 9px 0;
   border-bottom: 1px solid var(--line);
@@ -12566,12 +12566,45 @@ body {
   white-space: nowrap;
 }
 
-.review-track-rating-row select {
-  width: 128px;
-  flex: 0 0 128px;
-  padding: 8px 10px;
+.review-track-rating-controls {
+  display: grid;
+  grid-template-columns: minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.review-track-rating-controls .review-rating-slider {
+  min-width: 0;
+  margin: 0;
+}
+
+.review-track-rating-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.review-track-rating-entry input {
+  width: 68px;
+  min-height: 36px;
+  padding: 6px;
   color: var(--text);
-  background: var(--glass-strong);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 520px) {
+  .review-track-rating-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-track-rating-controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 .profile-track-ranking {

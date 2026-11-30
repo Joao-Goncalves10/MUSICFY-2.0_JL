@@ -3668,6 +3668,18 @@ function ReleaseDetailPage() {
     }
   };
 
+  const updateTrackRating = (trackId, value) => {
+    setTrackRatings((current) => {
+      const next = { ...current };
+      if (value === '') {
+        delete next[String(trackId)];
+      } else {
+        next[String(trackId)] = value;
+      }
+      return next;
+    });
+  };
+
   const submitReview = async (event) => {
     event.preventDefault();
     setIsSubmittingReview(true);
@@ -4252,36 +4264,47 @@ function ReleaseDetailPage() {
                     Avaliar faixas <span>opcional</span>
                   </summary>
                   <div className="review-track-rating-list">
-                    {tracks.map((track) => (
-                      <label className="review-track-rating-row" key={track.id}>
-                        <span>
-                          <small>Faixa {track.track_number}</small>
-                          <strong>{track.title}</strong>
-                        </span>
-                        <select
-                          value={trackRatings[String(track.id)] ?? ''}
-                          aria-label={`Nota opcional para ${track.title}`}
-                          onChange={(event) => {
-                            const nextRating = event.target.value;
-                            setTrackRatings((current) => {
-                              const next = { ...current };
-                              if (nextRating === '') {
-                                delete next[String(track.id)];
-                              } else {
-                                next[String(track.id)] = nextRating;
-                              }
-                              return next;
-                            });
-                          }}
-                          disabled={isSubmittingReview || isUploadingReviewGif}
-                        >
-                          <option value="">Não avaliar</option>
-                          {Array.from({ length: 11 }, (_, score) => (
-                            <option key={score} value={score}>{score}/10</option>
-                          ))}
-                        </select>
-                      </label>
-                    ))}
+                    {tracks.map((track) => {
+                      const trackRating = trackRatings[String(track.id)] ?? '';
+                      const sliderRating = trackRating === '' ? 5 : Number(trackRating);
+                      return (
+                        <div className="review-track-rating-row" key={track.id}>
+                          <span>
+                            <small>Faixa {track.track_number} · {trackRating === '' ? 'opcional' : `${trackRating}/10`}</small>
+                            <strong>{track.title}</strong>
+                          </span>
+                          <div className="review-track-rating-controls">
+                            <input
+                              className="review-rating-slider"
+                              type="range"
+                              min="0"
+                              max="10"
+                              step="0.1"
+                              value={sliderRating}
+                              aria-label={`Ajustar nota de ${track.title}`}
+                              aria-valuetext={trackRating === '' ? 'Sem nota selecionada' : `${trackRating} de 10`}
+                              onChange={(event) => updateTrackRating(track.id, event.target.value)}
+                              disabled={isSubmittingReview || isUploadingReviewGif}
+                            />
+                            <label className="review-track-rating-entry">
+                              <input
+                                type="number"
+                                min="0"
+                                max="10"
+                                step="0.1"
+                                inputMode="decimal"
+                                value={trackRating}
+                                placeholder="—"
+                                aria-label={`Digitar nota opcional para ${track.title}`}
+                                onChange={(event) => updateTrackRating(track.id, event.target.value)}
+                                disabled={isSubmittingReview || isUploadingReviewGif}
+                              />
+                              <span>/10</span>
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </details>
               )}

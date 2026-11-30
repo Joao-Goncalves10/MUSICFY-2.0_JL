@@ -609,6 +609,22 @@ const formatMusicBrainzDuration = (milliseconds) => {
 async function initializeDatabase() {
   await execDb(fs.readFileSync(path.join(__dirname, 'schema.sql'), 'utf8'));
 
+  const trackRatingColumn = await getDb(`
+    SELECT DATA_TYPE, NUMERIC_PRECISION, NUMERIC_SCALE
+    FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'track_ratings' AND COLUMN_NAME = 'rating'
+  `);
+  if (
+    trackRatingColumn
+    && (
+      String(trackRatingColumn.DATA_TYPE).toLowerCase() !== 'decimal'
+      || Number(trackRatingColumn.NUMERIC_PRECISION) !== 3
+      || Number(trackRatingColumn.NUMERIC_SCALE) !== 1
+    )
+  ) {
+    await execDb('ALTER TABLE track_ratings MODIFY COLUMN rating DECIMAL(3,1) UNSIGNED NOT NULL');
+  }
+
   const accentColumns = [
     ['artists', 'accent_color'],
     ['releases', 'accent_color'],
@@ -2089,16 +2105,18 @@ app.post('/api/reviews', requireAuth, async (req, res) => {
     const trackId = parsePositiveId(trackRating?.track_id);
     const rawTrackRating = trackRating?.rating;
     const parsedTrackRating = Number(rawTrackRating);
+    const scaledTrackRating = parsedTrackRating * 10;
     if (
       !trackId
       || (typeof rawTrackRating !== 'number' && typeof rawTrackRating !== 'string')
       || (typeof rawTrackRating === 'string' && !rawTrackRating.trim())
-      || !Number.isInteger(parsedTrackRating)
+      || !Number.isFinite(parsedTrackRating)
+      || Math.abs(scaledTrackRating - Math.round(scaledTrackRating)) >= 1e-8
       || parsedTrackRating < 0
       || parsedTrackRating > 10
       || ratedTrackIds.has(trackId)
     ) {
-      return res.status(400).json({ error: 'Each track rating must contain a unique track ID and a score from 0 to 10.' });
+      return res.status(400).json({ error: 'Each track rating must contain a unique track ID and a score from 0 to 10 in 0.1 increments.' });
     }
     ratedTrackIds.add(trackId);
     trackRatings.push({ trackId, rating: parsedTrackRating });

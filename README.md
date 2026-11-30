@@ -19,7 +19,7 @@ This combination keeps the project lightweight while still providing a real pers
 - Artist and release catalog
 - Tracklists and media links
 - Review publishing and rating system; authors can edit or delete their own reviews from the home feed, release page, or profile
-- Optional per-track ratings can be submitted with album reviews; track averages appear in release tracklists and each user's track ranking appears on their profile review
+- Optional per-track ratings can be submitted with album reviews on a 0–10 scale with one decimal place; track averages appear in release tracklists and each user's track ranking appears on their profile review
 - Review likes with live counts on release pages, profiles, and the social feed
 - Review text is limited to 300 characters and may include one uploaded GIF
 - Artist detail pages and release detail pages
@@ -198,7 +198,7 @@ macOS/Linux: `NODE_ENV=production npm run start`
 - `GET /api/releases`
 - `GET /api/releases/:id` — release details, per-track averages/counts, and reviews with optional `track_ratings`
 - `GET /api/home-feed`
-- `POST /api/reviews` accepts optional `track_ratings: [{ track_id, rating }]` with scores from 0 to 10
+- `POST /api/reviews` accepts optional `track_ratings: [{ track_id, rating }]` with scores from 0 to 10 in 0.1 increments
 - `PUT /api/reviews/:id`
 - `POST /api/reviews/:id/like`
 - `GET /api/profile/:userId`
