@@ -428,7 +428,7 @@ const requestMusicBrainz = (url) => {
     const response = await fetch(url, {
       headers: {
         Accept: 'application/json',
-        'User-Agent': 'Musicfy/2.0.0 (https://github.com/joaolcs1212/MUSICFY-2.0-jl)',
+        'User-Agent': 'Musicfy/2.0.0 (https://github.com/jaoomiguel/MUSICFY-2.0)',
       },
       signal: AbortSignal.timeout(10000),
     });
