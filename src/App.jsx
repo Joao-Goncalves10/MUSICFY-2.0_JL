@@ -396,7 +396,11 @@ function AuthProvider({ children }) {
   };
 
   const updateUser = useCallback((updates) => {
-    setUser((current) => current ? { ...current, ...updates } : current);
+    setUser((current) => {
+      if (!current) return current;
+      const hasChanges = Object.entries(updates).some(([key, value]) => current[key] !== value);
+      return hasChanges ? { ...current, ...updates } : current;
+    });
   }, []);
 
   const value = useMemo(() => ({ token, user, login, logout, updateUser }), [token, user, updateUser]);
@@ -4060,7 +4064,7 @@ function ReleaseDetailPage() {
     setReleaseInfo(null);
     void load(() => active);
     return () => { active = false; };
-  }, [releaseId, user]);
+  }, [releaseId, user?.id]);
 
   useEffect(() => {
     if (!selectedPlaylistId) {
