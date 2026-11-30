@@ -3533,6 +3533,7 @@ function ReleaseDetailPage() {
   const [playlistTrackIds, setPlaylistTrackIds] = useState(new Set());
   const [pendingPlaylistTrackIds, setPendingPlaylistTrackIds] = useState(new Set());
   const [playlistActionMessage, setPlaylistActionMessage] = useState('');
+  const [trackActionMessage, setTrackActionMessage] = useState('');
   const [favoriteTrackIds, setFavoriteTrackIds] = useState([]);
   const [openLyricsTrackId, setOpenLyricsTrackId] = useState(null);
   const [lyricsDisplayMode, setLyricsDisplayMode] = useState('lyrics');
@@ -3678,6 +3679,20 @@ function ReleaseDetailPage() {
     }
   };
 
+  const copyTrackContent = async (content, successMessage) => {
+    if (!navigator.clipboard?.writeText) {
+      setTrackActionMessage('A cópia não está disponível neste navegador ou conexão.');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(content);
+      setTrackActionMessage(successMessage);
+    } catch {
+      setTrackActionMessage('Não foi possível copiar. Verifique a permissão de área de transferência do navegador.');
+    }
+  };
+
   const updateTrackRating = (trackId, value) => {
     setTrackRatings((current) => {
       const next = { ...current };
@@ -3793,6 +3808,52 @@ function ReleaseDetailPage() {
   const closeTrackOptions = (event) => {
     const options = event.currentTarget.closest('details');
     if (options) options.open = false;
+  };
+  const handleTrackOptionsToggle = (event) => {
+    const options = event.currentTarget;
+    const menu = options.querySelector('.track-options-popover');
+    if (!menu) return;
+    if (!options.open || window.innerWidth > 760) {
+      ['top', 'bottom', 'left', 'right', 'max-height', 'max-width'].forEach((property) => {
+        menu.style.removeProperty(property);
+      });
+      return;
+    }
+
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    const viewportWidth = window.visualViewport?.width || window.innerWidth;
+    menu.style.maxHeight = `${Math.max(0, viewportHeight - 24)}px`;
+    menu.style.maxWidth = `${Math.max(0, Math.min(240, viewportWidth - 24))}px`;
+    requestAnimationFrame(() => {
+      if (!options.open) return;
+      const summary = options.querySelector('summary');
+      if (!summary) return;
+
+      const optionsRect = options.getBoundingClientRect();
+      const anchorRect = summary.getBoundingClientRect();
+      const menuRect = menu.getBoundingClientRect();
+      const spaceBelow = viewportHeight - anchorRect.bottom;
+      const spaceAbove = anchorRect.top;
+      const openAbove = menuRect.height + 16 > spaceBelow && spaceAbove > spaceBelow;
+      const desiredTop = openAbove ? anchorRect.top - menuRect.height - 8 : anchorRect.bottom + 8;
+      const maxTop = Math.max(12, viewportHeight - menuRect.height - 12);
+      const viewportTop = Math.min(Math.max(12, desiredTop), maxTop);
+      const maxLeft = Math.max(12, viewportWidth - menuRect.width - 12);
+      const viewportLeft = Math.min(Math.max(12, anchorRect.left), maxLeft);
+
+      menu.style.top = `${viewportTop - optionsRect.top}px`;
+      menu.style.bottom = 'auto';
+      menu.style.left = `${viewportLeft - optionsRect.left}px`;
+      menu.style.right = 'auto';
+    });
+  };
+  const toggleTrackLyrics = (track) => {
+    if (openLyricsTrackId === track.id) {
+      setOpenLyricsTrackId(null);
+      return;
+    }
+    setLyricsDisplayMode(track.lyrics ? 'lyrics' : 'translation');
+    setOpenLyricsTrackId(track.id);
   };
   const isFutureRelease = new Date(release.release_date) > new Date();
   const formattedReleaseDate = release.release_date ? new Date(release.release_date + 'T00:00:00').toLocaleDateString('pt-BR', {
@@ -3989,6 +4050,7 @@ function ReleaseDetailPage() {
           </div>
         </div>
         {playlistActionMessage && <p className="playlist-action-message" role="status">{playlistActionMessage}</p>}
+        {trackActionMessage && <p className="playlist-action-message" role="status">{trackActionMessage}</p>}
         <div className="tracklist">
           {tracks.map((track) => {
             const isLyricsOpen = openLyricsTrackId === track.id;
@@ -4025,8 +4087,20 @@ function ReleaseDetailPage() {
                         {favoriteTrackIds.includes(track.id) ? '♥' : '♡'}
                       </button>
                     )}
+                    {(track.lyrics || track.translation) && (
+                      <button
+                        type="button"
+                        className="track-action-icon track-lyrics-btn"
+                        aria-label={`Ver letra de ${track.title}`}
+                        aria-expanded={isLyricsOpen}
+                        title="Ver letra"
+                        onClick={() => toggleTrackLyrics(track)}
+                      >
+                        Aa
+                      </button>
+                    )}
                     {(track.youtube_url || track.lyrics || track.translation || canWrite) && (
-                      <details className="track-options">
+                      <details className="track-options" onToggle={handleTrackOptionsToggle}>
                         <summary className="track-action-icon" aria-label={`Opções para ${track.title}`} title="Opções">
                           <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
                             <circle cx="5" cy="12" r="1.7" />
@@ -4046,21 +4120,46 @@ function ReleaseDetailPage() {
                               </a>
                             )
                           )}
-                          {(track.lyrics || track.translation) && (
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              closeTrackOptions(event);
+                              void copyTrackContent(track.title, 'Nome da faixa copiado.');
+                            }}
+                          >
+                            Copiar nome da faixa
+                          </button>
+                          {track.youtube_url && (
                             <button
                               type="button"
-                              aria-expanded={isLyricsOpen}
                               onClick={(event) => {
                                 closeTrackOptions(event);
-                                if (isLyricsOpen) {
-                                  setOpenLyricsTrackId(null);
-                                } else {
-                                  setLyricsDisplayMode(track.lyrics ? 'lyrics' : 'translation');
-                                  setOpenLyricsTrackId(track.id);
-                                }
+                                void copyTrackContent(track.youtube_url, 'Link do YouTube copiado.');
                               }}
                             >
-                              {isLyricsOpen ? 'Ocultar letra' : 'Ver letra'}
+                              Copiar link do YouTube
+                            </button>
+                          )}
+                          {track.lyrics && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                closeTrackOptions(event);
+                                void copyTrackContent(track.lyrics, 'Letra original copiada.');
+                              }}
+                            >
+                              Copiar letra original
+                            </button>
+                          )}
+                          {track.translation && (
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                closeTrackOptions(event);
+                                void copyTrackContent(track.translation, 'Tradução copiada.');
+                              }}
+                            >
+                              Copiar tradução
                             </button>
                           )}
                           {canWrite && (

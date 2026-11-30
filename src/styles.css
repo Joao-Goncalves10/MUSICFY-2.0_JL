@@ -12722,6 +12722,12 @@ body {
   background: var(--glass-soft);
 }
 
+.release-view .track-lyrics-btn {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: -0.08em;
+}
+
 .release-view .track-share-btn:hover {
   color: var(--primary);
 }
@@ -12746,11 +12752,14 @@ body {
   width: max-content;
   min-width: 180px;
   max-width: min(240px, 72vw);
+  max-height: min(480px, calc(100vh - 48px));
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--panel-background, #fff);
   box-shadow: var(--shadow-soft);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .release-view .track-options-popover button,
@@ -12779,6 +12788,15 @@ body {
 .release-view .track-options-popover button:disabled {
   color: var(--muted);
   cursor: default;
+}
+
+@media (max-width: 760px) {
+  .release-view .track-options-popover {
+    right: auto;
+    left: 0;
+    max-width: min(240px, calc(100vw - 32px));
+    max-height: calc(100vh - 24px);
+  }
 }
 
 .track-rating-summary {
