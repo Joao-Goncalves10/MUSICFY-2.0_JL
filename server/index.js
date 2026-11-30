@@ -440,6 +440,10 @@ const requestMusicBrainz = (url) => {
   return request;
 };
 
+app.use(cors());
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true }));
+
 app.get('/api/admin/lyrics/search', requireAuth, requireAdmin, async (req, res) => {
   const artist = typeof req.query.artist === 'string' ? req.query.artist.trim() : '';
   const track = typeof req.query.track === 'string' ? req.query.track.trim() : '';
@@ -886,9 +890,6 @@ async function initializeDatabase() {
   await migrateLegacyTrackContent();
 }
 
-app.use(cors());
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true }));
 app.use('/uploads/artist-banners', express.static(artistBannerUploadDir));
 app.use('/uploads/images', express.static(imageUploadDir));
 
