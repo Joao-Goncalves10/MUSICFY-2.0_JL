@@ -10130,6 +10130,7 @@ textarea {
 
 :root[data-theme="light"] .topbar .theme-toggle,
 :root[data-theme="light"] .topbar .notification-trigger,
+:root[data-theme="light"] .topbar .chat-nav-trigger,
 :root[data-theme="light"] .topbar .logout-btn {
   border-color: var(--control-border);
   background: rgba(35, 57, 78, 0.045);
@@ -10138,6 +10139,7 @@ textarea {
 
 :root[data-theme="light"] .topbar .theme-toggle:hover,
 :root[data-theme="light"] .topbar .notification-trigger:hover,
+:root[data-theme="light"] .topbar .chat-nav-trigger:hover,
 :root[data-theme="light"] .topbar .logout-btn:hover {
   border-color: rgba(38, 63, 86, 0.22);
   background: rgba(35, 57, 78, 0.09);
