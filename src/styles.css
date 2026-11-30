@@ -13735,3 +13735,17 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .topbar { transition: none; }
 }
+
+
+/* Navigation must remain the top interactive layer above the floating player. */
+@media (max-width: 700px) {
+  .topbar,
+  .side-dock {
+    z-index: 1100;
+  }
+
+  .youtube-global-player,
+  .youtube-minimized-player {
+    z-index: 1000;
+  }
+}
