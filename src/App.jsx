@@ -5845,7 +5845,7 @@ function AdminPage() {
   const [isSearchingMusicBrainzReleases, setIsSearchingMusicBrainzReleases] = useState(false);
   const [loadingMusicBrainzReleaseId, setLoadingMusicBrainzReleaseId] = useState('');
   const [loadingLyricsTrackIndexes, setLoadingLyricsTrackIndexes] = useState([]);
-  const [lyricsTranslationSource, setLyricsTranslationSource] = useState('en');
+  const [lyricsTranslationSource, setLyricsTranslationSource] = useState('auto');
   const [artistForm, setArtistForm] = useState({ name: '', bio: '', image_url: '', banner_url: '', genres: '', accent_color: '' });
   const [releaseForm, setReleaseForm] = useState({
     title: '',
@@ -6916,6 +6916,7 @@ function AdminPage() {
                           onChange={(event) => setLyricsTranslationSource(event.target.value)}
                           aria-label="Idioma original da letra"
                         >
+                          <option value="auto">Detectar automaticamente</option>
                           <option value="en">Inglês</option>
                           <option value="es">Espanhol</option>
                           <option value="fr">Francês</option>
