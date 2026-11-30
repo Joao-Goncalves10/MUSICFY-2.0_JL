@@ -7078,12 +7078,52 @@ function AdminPage() {
                       </button>
                     </div>
                     <div className="track-editor-lyrics-grid">
-                      <label>
-                        Letra original
+                      <label className="track-editor-lyrics-field">
+                        <span>Letra original</span>
+                        <div className="track-editor-case-actions" role="group" aria-label="Converter letra original">
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'lyrics', track.lyrics.toLocaleUpperCase('pt-BR'))}
+                            disabled={!track.lyrics}
+                            aria-label="Converter letra original para maiúsculas"
+                          >
+                            MAIÚSCULAS
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'lyrics', track.lyrics.toLocaleLowerCase('pt-BR'))}
+                            disabled={!track.lyrics}
+                            aria-label="Converter letra original para minúsculas"
+                          >
+                            minúsculas
+                          </button>
+                        </div>
                         <textarea value={track.lyrics} onChange={(e) => updateTrack(index, 'lyrics', e.target.value)} placeholder="Cole a letra aqui" rows="4" />
                       </label>
-                      <label>
-                        Tradução
+                      <label className="track-editor-lyrics-field">
+                        <span>Tradução</span>
+                        <div className="track-editor-case-actions" role="group" aria-label="Converter tradução">
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'translation', track.translation.toLocaleUpperCase('pt-BR'))}
+                            disabled={!track.translation}
+                            aria-label="Converter tradução para maiúsculas"
+                          >
+                            MAIÚSCULAS
+                          </button>
+                          <button
+                            type="button"
+                            className="ghost-btn compact-btn"
+                            onClick={() => updateTrack(index, 'translation', track.translation.toLocaleLowerCase('pt-BR'))}
+                            disabled={!track.translation}
+                            aria-label="Converter tradução para minúsculas"
+                          >
+                            minúsculas
+                          </button>
+                        </div>
                         <textarea value={track.translation} onChange={(e) => updateTrack(index, 'translation', e.target.value)} placeholder="Cole a tradução aqui" rows="4" />
                       </label>
                     </div>

@@ -6859,6 +6859,16 @@ textarea {
   font-weight: 650;
 }
 
+.track-editor-case-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.track-editor-case-actions .compact-btn {
+  padding: 0.4rem 0.6rem;
+}
+
 .track-editor-lyrics-grid textarea {
   min-height: 108px;
   line-height: 1.5;
