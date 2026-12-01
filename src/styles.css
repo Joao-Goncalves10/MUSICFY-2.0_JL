@@ -2,10 +2,10 @@
   color-scheme: dark;
   --bg: #06080b;
   --bg-alt: #10151a;
-  --glass: rgba(21, 25, 31, 0.74);
-  --glass-strong: rgba(27, 31, 39, 0.92);
-  --glass-soft: rgba(255, 255, 255, 0.08);
-  --line: rgba(255, 255, 255, 0.12);
+  --glass: rgba(15, 39, 48, 0.82);
+  --glass-strong: rgba(11, 32, 46, 0.95);
+  --glass-soft: rgba(104, 211, 199, 0.09);
+  --line: rgba(133, 220, 220, 0.17);
   --text: #f5f7ff;
   --muted: #a7b0c3;
   --primary: #9be5c7;
@@ -19,8 +19,8 @@
     radial-gradient(circle at top left, rgba(78, 194, 177, 0.24), transparent 26%),
     radial-gradient(circle at top right, rgba(34, 115, 255, 0.18), transparent 24%),
     linear-gradient(180deg, #090b0f 0%, #10151b 74%, #0a0d12 100%);
-  --panel-background: #252525;
-  --panel-border: rgba(255, 255, 255, 0.08);
+  --panel-background: linear-gradient(145deg, rgba(18, 59, 61, 0.94), rgba(17, 40, 59, 0.97));
+  --panel-border: rgba(120, 221, 211, 0.2);
   --control-background: rgba(255, 255, 255, 0.08);
   --control-border: rgba(255, 255, 255, 0.16);
   --control-hover: rgba(255, 255, 255, 0.12);
@@ -38,11 +38,11 @@
   color-scheme: light;
   --bg: #f3f6f9;
   --bg-alt: #e8edf2;
-  --glass: rgba(255, 255, 255, 0.76);
-  --glass-strong: rgba(255, 255, 255, 0.94);
-  --glass-soft: rgba(27, 45, 68, 0.055);
-  --surface-hover: rgba(34, 69, 98, 0.07);
-  --surface-raised: rgba(255, 255, 255, 0.92);
+  --glass: rgba(231, 248, 249, 0.82);
+  --glass-strong: rgba(243, 252, 254, 0.96);
+  --glass-soft: rgba(46, 148, 180, 0.07);
+  --surface-hover: rgba(34, 119, 148, 0.08);
+  --surface-raised: rgba(239, 251, 252, 0.94);
   --line: rgba(30, 48, 69, 0.12);
   --text: #1a2636;
   --muted: #647286;
@@ -57,8 +57,8 @@
     radial-gradient(circle at 8% 0%, rgba(196, 226, 205, 0.68), transparent 32rem),
     radial-gradient(circle at 95% 8%, rgba(203, 220, 244, 0.76), transparent 34rem),
     linear-gradient(180deg, #f8fafc 0%, #eff3f6 48%, #e9eff3 100%);
-  --panel-background: linear-gradient(160deg, rgba(255, 255, 255, 0.94), rgba(249, 251, 253, 0.82));
-  --panel-border: rgba(37, 58, 79, 0.1);
+  --panel-background: linear-gradient(145deg, rgba(224, 248, 247, 0.96), rgba(227, 240, 255, 0.88));
+  --panel-border: rgba(47, 133, 164, 0.19);
   --control-background: rgba(255, 255, 255, 0.9);
   --control-border: rgba(37, 58, 79, 0.16);
   --control-hover: #fff;
@@ -70,7 +70,7 @@
   --focus-ring: rgba(44, 128, 92, 0.28);
   --shadow: 0 28px 80px rgba(42, 59, 78, 0.14);
   --shadow-soft: 0 15px 34px rgba(42, 59, 78, 0.1);
-  --panel-border: rgba(37, 58, 79, 0.12);
+  --panel-border: rgba(47, 133, 164, 0.19);
 }
 
 * {
@@ -789,7 +789,7 @@ select option:checked {
 .profile-tabs button:hover,
 .auth-toggle button:hover {
   transform: translateY(-1px);
-  background: var(--glass-soft);
+  filter: brightness(1.05) saturate(1.08);
   border-color: color-mix(in srgb, var(--primary) 45%, var(--line));
 
 }
@@ -10271,7 +10271,7 @@ textarea {
 :root[data-theme="light"] .ghost-btn:hover,
 :root[data-theme="light"] .close-btn:hover {
   border-color: rgba(44,128,92,0.34);
-  filter: brightness(0.98);
+  filter: brightness(1.04) saturate(1.06);
 }
 
 :root[data-theme="light"] .danger-btn {
@@ -10537,8 +10537,8 @@ body {
 :root[data-theme="light"] .profile-favorite-card,
 :root[data-theme="light"] .playlist-track-row,
 :root[data-theme="light"] .social-user-card {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.78), rgba(246, 250, 253, 0.62));
-  border-color: rgba(30, 48, 69, 0.12);
+  background: var(--panel-background);
+  border-color: var(--panel-border);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
 }
@@ -12758,7 +12758,7 @@ body {
 .story-theme-pill,
 .review-options-toggle {
   transition:
-    transform translateY(-1px),
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 180ms ease,
     background 180ms ease,
     border-color 180ms ease,
@@ -13702,6 +13702,100 @@ body {
   .review-backdrop, .review-modal { animation: none; }
 }
 
+/* Shared motion timing keeps existing component colors and hover treatments intact. */
+button:not(:disabled),
+a[href],
+[role="button"],
+summary,
+.artist-card,
+.release-card,
+.featured-card,
+.home-review-card,
+.home-recent-release,
+.home-review-release,
+.profile-playlist-card,
+.profile-favorite-card,
+.profile-stat-card,
+.social-user-card,
+.artist-release-row,
+.notification-item,
+.home-review-prompt,
+.playlist-track-row {
+  transition:
+    transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    filter 200ms ease,
+    background-color 200ms ease,
+    color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover:not(.close-btn):not(.close-lyrics-btn):not(.lyrics-viewer-close):not(.story-share-close):not(.danger-btn):not(.track-like-btn):not(.review-like-btn) {
+    filter: brightness(1.05) saturate(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px color-mix(in srgb, var(--secondary) 16%, transparent);
+  }
+
+  .artist-card:hover,
+  .release-card:hover,
+  .featured-card:hover,
+  .home-review-card:hover,
+  .home-recent-release:hover,
+  .home-review-release:hover,
+  .profile-playlist-card:hover,
+  .profile-favorite-card:hover,
+  .profile-stat-card:hover,
+  .social-user-card:hover,
+  .artist-release-row:hover,
+  .notification-item:hover,
+  .home-review-prompt:hover,
+  .playlist-track-row:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 16px 34px color-mix(in srgb, var(--release-accent, var(--artist-accent, var(--secondary))) 16%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+}
+
+button:not(:disabled):active,
+a[href]:active,
+[role="button"]:active,
+summary:active {
+  filter: brightness(0.98);
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:not(:disabled):hover,
+  a[href]:hover,
+  [role="button"]:hover,
+  summary:hover,
+  .artist-card:hover,
+  .release-card:hover,
+  .featured-card:hover,
+  .home-review-card:hover,
+  .home-recent-release:hover,
+  .home-review-release:hover,
+  .profile-playlist-card:hover,
+  .profile-favorite-card:hover,
+  .profile-stat-card:hover,
+  .social-user-card:hover,
+  .artist-release-row:hover,
+  .home-review-prompt:hover,
+  .playlist-track-row:hover {
+    transform: none !important;
+  }
+}
 
 /* Scroll performance: keep the glass aesthetic without blurring every pixel while scrolling. */
 @media (min-width: 701px) {
