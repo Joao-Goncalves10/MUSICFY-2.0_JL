@@ -415,11 +415,7 @@ function ProtectedRoute({ admin = false, children }) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(() => {
-    const savedTheme = localStorage.getItem('musicfy-theme');
-    if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
-    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-  });
+  const [theme, setTheme] = useState(() => localStorage.getItem('musicfy-theme') === 'light' ? 'light' : 'dark');
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -967,33 +963,30 @@ function Navbar({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
-  const [isHiddenOnScroll, setIsHiddenOnScroll] = useState(false);
+  const [isTopbarHidden, setIsTopbarHidden] = useState(false);
   const lastScrollY = useRef(0);
+  const scrollFrameRef = useRef(null);
 
   useEffect(() => {
-    lastScrollY.current = window.scrollY;
-
     const handleScroll = () => {
+      if (scrollFrameRef.current) return;
+      scrollFrameRef.current = window.requestAnimationFrame(() => {
+        scrollFrameRef.current = null;
       const currentScrollY = window.scrollY;
-      const previousScrollY = lastScrollY.current;
-
-      if (currentScrollY <= 8) {
-        setIsHiddenOnScroll(false);
-        lastScrollY.current = currentScrollY;
-        return;
+      if (currentScrollY > lastScrollY.current && currentScrollY > 60) {
+        setIsTopbarHidden(true);
+      } else if (currentScrollY < lastScrollY.current) {
+        setIsTopbarHidden(false);
       }
-
-      if (currentScrollY > previousScrollY + 4) {
-        setIsHiddenOnScroll(true);
-        lastScrollY.current = currentScrollY;
-      } else if (currentScrollY < previousScrollY - 4) {
-        setIsHiddenOnScroll(false);
-        lastScrollY.current = currentScrollY;
-      }
+      lastScrollY.current = currentScrollY > 0 ? currentScrollY : 0;
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -1023,20 +1016,14 @@ function Navbar({ theme, onToggleTheme }) {
   }, [query]);
 
   return (
-    <header className={`topbar glass-panel${user?.is_suspended ? ' is-account-suspended' : ''}${isHiddenOnScroll ? ' is-hidden-on-scroll' : ''}`}>
+    <header className={`topbar glass-panel${isTopbarHidden ? ' topbar-hidden' : ''}${user?.is_suspended ? ' is-account-suspended' : ''}`}>
       <div className="brand-wrap">
         <Link to="/" className="brand">MUSICFY</Link>
       </div>
 
       {!user?.is_suspended && (
         <div className="search-wrap">
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Pesquisar artistas ou lançamentos"
-            aria-label="Pesquisar artistas ou lançamentos"
-          />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Pesquisar artistas ou lançamentos" />
           {results.length > 0 && (
             <div className="search-results">
               {results.map((item) => (
