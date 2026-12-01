@@ -967,6 +967,34 @@ function Navbar({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
+  const [isHiddenOnScroll, setIsHiddenOnScroll] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+      const previousScrollY = lastScrollY.current;
+
+      if (currentScrollY <= 8) {
+        setIsHiddenOnScroll(false);
+        lastScrollY.current = currentScrollY;
+        return;
+      }
+
+      if (currentScrollY > previousScrollY + 4) {
+        setIsHiddenOnScroll(true);
+        lastScrollY.current = currentScrollY;
+      } else if (currentScrollY < previousScrollY - 4) {
+        setIsHiddenOnScroll(false);
+        lastScrollY.current = currentScrollY;
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -995,7 +1023,7 @@ function Navbar({ theme, onToggleTheme }) {
   }, [query]);
 
   return (
-    <header className={`topbar glass-panel${user?.is_suspended ? ' is-account-suspended' : ''}`}>
+    <header className={`topbar glass-panel${user?.is_suspended ? ' is-account-suspended' : ''}${isHiddenOnScroll ? ' is-hidden-on-scroll' : ''}`}>
       <div className="brand-wrap">
         <Link to="/" className="brand">MUSICFY</Link>
       </div>
