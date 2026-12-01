@@ -2416,9 +2416,13 @@ select option:checked {
 
 .artist-card:hover {
   transform: translateY(-2px);
-  border-color: rgba(255,255,255,0.07);
-  background: rgba(255,255,255,0.035);
-  box-shadow: none;
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 42%, var(--panel-border));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 20%, var(--glass)),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 7%, var(--glass-soft))
+  );
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--artist-accent, #31b6c5) 17%, transparent);
 }
 
 .artist-card img {
@@ -10404,13 +10408,21 @@ textarea {
 
 :root[data-theme="light"] .artist-card {
   color: var(--text);
-  border-color: var(--panel-border);
-  background: linear-gradient(145deg, rgba(255,255,255,0.92), rgba(245,248,250,0.78));
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 30%, var(--panel-border));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 14%, #fff),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 5%, #f5fafc)
+  );
 }
 
 :root[data-theme="light"] .artist-card:hover {
-  border-color: color-mix(in srgb, var(--artist-accent, #2563eb) 42%, transparent);
-  background: linear-gradient(145deg, #fff, rgba(242,247,250,0.92));
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 52%, var(--panel-border));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 22%, #fff),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 9%, #f2f7fa)
+  );
 }
 
 :root[data-theme="light"] .artist-detail-page .artist-release-row:hover {
@@ -12750,7 +12762,7 @@ body {
 .story-theme-pill,
 .review-options-toggle {
   transition:
-    transform translateY(-1px),
+    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 180ms ease,
     background 180ms ease,
     border-color 180ms ease,
@@ -14257,14 +14269,23 @@ button:disabled {
 }
 
 .release-card.glass-panel {
-  border: 1px solid var(--panel-border);
+  border: 1px solid color-mix(in srgb, var(--release-accent, #31b6c5) 32%, var(--panel-border));
   border-radius: 22px;
-  background: var(--panel-background);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.09);
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--release-accent, #31b6c5) 17%, var(--glass-strong)),
+    color-mix(in srgb, var(--release-accent, #31b6c5) 7%, var(--glass))
+  );
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--release-accent, #31b6c5) 12%, rgba(0, 0, 0, 0.09));
 }
 
 :root[data-theme="light"] .release-card.glass-panel {
-  background: rgba(255, 255, 255, 0.92);
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 32%, var(--panel-border));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--release-accent, #31b6c5) 17%, #fff),
+    color-mix(in srgb, var(--release-accent, #31b6c5) 6%, #f6fbfd)
+  );
 }
 
 .release-card.glass-panel .release-meta {
@@ -14278,9 +14299,13 @@ button:disabled {
 }
 
 .artist-card {
-  border: 1px solid var(--panel-border);
+  border: 1px solid color-mix(in srgb, var(--artist-accent, #31b6c5) 30%, var(--panel-border));
   border-radius: 22px;
-  background: var(--panel-background);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 14%, var(--glass-strong)),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 5%, var(--glass))
+  );
   transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
 }
 
@@ -14645,5 +14670,454 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+}
+
+/* Consistent, lightweight feedback for pointer, keyboard, and touch */
+:where(button:not(:disabled), a[href], [role="button"], summary) {
+  transition:
+    transform 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 190ms ease,
+    background 190ms ease,
+    border-color 190ms ease,
+    color 190ms ease,
+    filter 190ms ease,
+    opacity 190ms ease,
+    outline-color 160ms ease;
+}
+
+:where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select) {
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease,
+    outline-color 160ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover:not(.close-btn):not(.close-lyrics-btn):not(.lyrics-viewer-close):not(.story-share-close) {
+    filter: saturate(1.07);
+    transform: translateY(-1px);
+  }
+
+  .primary-btn:hover:not(:disabled),
+  .login-pill:hover,
+  .follow-btn:hover:not(:disabled),
+  .auth-submit:hover:not(:disabled),
+  .chat-send-button:hover:not(:disabled) {
+    box-shadow: 0 12px 26px rgba(41, 167, 201, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.44);
+    transform: translateY(-2px);
+  }
+
+  .secondary-btn:hover:not(:disabled),
+  .ghost-btn:hover:not(:disabled),
+  .google-login-btn:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--secondary) 45%, var(--line));
+    box-shadow: 0 9px 22px rgba(27, 119, 170, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    transform: translateY(-1px);
+  }
+
+  .theme-toggle:hover,
+  .notification-trigger:hover,
+  .chat-nav-trigger:hover,
+  .track-action-icon:hover,
+  .track-link-btn:hover,
+  .track-compact-btn:hover {
+    border-color: color-mix(in srgb, var(--secondary) 46%, var(--line));
+    box-shadow: 0 6px 16px rgba(56, 166, 203, 0.18);
+    transform: translateY(-2px) scale(1.045);
+  }
+
+  .side-dock-link:hover,
+  .nav-links a:hover {
+    box-shadow: 0 7px 18px rgba(54, 166, 201, 0.15);
+    transform: translateY(-2px);
+  }
+
+  .release-card.glass-panel:hover,
+  .featured-card:hover,
+  .artist-card:hover,
+  .social-user-card:hover,
+  .profile-playlist-card:hover,
+  .profile-favorite-card:hover,
+  .profile-stat-card:hover {
+    border-color: color-mix(
+      in srgb,
+      var(--release-accent, var(--artist-accent, var(--secondary))) 38%,
+      var(--panel-border)
+    );
+    box-shadow:
+      0 16px 34px color-mix(in srgb, var(--release-accent, var(--artist-accent, #1f7eab)) 18%, transparent),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    transform: translateY(-4px) scale(1.012);
+  }
+
+  .home-review-release:hover,
+  .home-recent-release:hover,
+  .artist-release-row:hover,
+  .notification-item:hover {
+    transform: translateY(-2px);
+  }
+
+  .release-card img,
+  .featured-card img,
+  .home-review-release img,
+  .home-recent-release img,
+  .artist-card img,
+  .profile-playlist-card img,
+  .profile-favorite-card img {
+    transition: transform 320ms cubic-bezier(0.2, 0.8, 0.2, 1), filter 320ms ease;
+  }
+
+  .release-card:hover img,
+  .featured-card:hover img,
+  .home-review-release:hover img,
+  .home-recent-release:hover img,
+  .artist-card:hover img,
+  .profile-playlist-card:hover img,
+  .profile-favorite-card:hover img {
+    filter: saturate(1.08);
+    transform: scale(1.045);
+  }
+
+  .close-btn:hover,
+  .close-lyrics-btn:hover,
+  .lyrics-viewer-close:hover,
+  .story-share-close:hover,
+  .review-modal .review-close-btn:hover {
+    transform: rotate(45deg) scale(1.04);
+  }
+
+  .review-like-btn:hover:not(:disabled),
+  .release-view .track-like-btn:hover {
+    animation: musicfy-like-pop 260ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    border-color: rgba(255, 113, 170, 0.42);
+    background: rgba(255, 113, 170, 0.13);
+    color: #ff7db5;
+  }
+}
+
+button:not(:disabled):active,
+a[href]:active,
+[role="button"]:active {
+  filter: brightness(0.98);
+  transform: scale(0.975);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: color-mix(in srgb, var(--secondary) 52%, var(--primary));
+  box-shadow: 0 0 0 4px var(--focus-ring);
+}
+
+@keyframes musicfy-like-pop {
+  0% { transform: scale(1); }
+  48% { transform: scale(1.16); }
+  100% { transform: scale(1.04); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  button:not(:disabled):hover,
+  a[href]:hover,
+  [role="button"]:hover {
+    transform: none !important;
+  }
+}
+
+.topbar {
+  transition: transform 230ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 180ms ease, visibility 0s;
+}
+
+.topbar.is-hidden-on-scroll {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(calc(-100% - 32px));
+  visibility: hidden;
+  transition:
+    transform 230ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 180ms ease,
+    visibility 0s linear 230ms;
+}
+
+.artist-detail-page .artist-hero {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 42%, var(--panel-border));
+  box-shadow:
+    0 20px 56px color-mix(in srgb, var(--artist-accent, #31b6c5) 20%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.artist-detail-page .artist-hero::after {
+  background:
+    radial-gradient(ellipse at 86% 16%, color-mix(in srgb, var(--artist-accent, #31b6c5) 23%, transparent), transparent 54%),
+    linear-gradient(180deg, rgba(255,255,255,0.08), transparent 28%);
+}
+
+.artist-detail-page .artist-header-copy .eyebrow {
+  color: color-mix(in srgb, var(--artist-accent, #31b6c5) 68%, #fff);
+}
+
+.artist-detail-page .artist-main-action > span {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 68%, #fff),
+    var(--artist-accent, #31b6c5)
+  );
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--artist-accent, #31b6c5) 30%, transparent);
+}
+
+.artist-detail-page .artist-page-tabs {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 34%, var(--line));
+}
+
+.artist-detail-page .artist-page-tabs a:hover,
+.artist-detail-page .artist-section-heading .eyebrow,
+.artist-detail-page .artist-about .eyebrow {
+  color: var(--artist-accent, var(--primary));
+}
+
+.artist-detail-page .artist-popular-releases,
+.artist-detail-page .artist-release-group {
+  padding: clamp(14px, 2vw, 22px);
+  border: 1px solid color-mix(in srgb, var(--artist-accent, #31b6c5) 24%, var(--panel-border));
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--artist-accent, #31b6c5) 11%, transparent), transparent 62%),
+    linear-gradient(145deg, color-mix(in srgb, var(--artist-accent, #31b6c5) 5%, var(--glass)), var(--glass-soft));
+}
+
+.artist-detail-page .artist-release-row {
+  border: 1px solid color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 14%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 5%, transparent);
+  transition:
+    transform 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.artist-detail-page .artist-release-row:hover {
+  border-color: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 38%, transparent);
+  background: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 13%, var(--glass-soft));
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 12%, transparent);
+}
+
+.artist-detail-page .artist-about {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 30%, var(--line));
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--artist-accent, #31b6c5) 12%, transparent), transparent 66%),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 5%, var(--glass-soft));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), var(--shadow-soft);
+}
+
+.release-view .release-detail {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 38%, var(--panel-border));
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--release-accent, #31b6c5) 26%, transparent), transparent 62%),
+    linear-gradient(135deg, color-mix(in srgb, var(--release-accent, #31b6c5) 12%, var(--glass-strong)), var(--glass));
+  box-shadow:
+    0 24px 64px color-mix(in srgb, var(--release-accent, #31b6c5) 16%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.release-view .release-detail > img {
+  box-shadow:
+    0 24px 55px rgba(0,0,0,0.32),
+    0 0 0 1px color-mix(in srgb, var(--release-accent, #31b6c5) 45%, transparent),
+    0 0 36px color-mix(in srgb, var(--release-accent, #31b6c5) 26%, transparent);
+}
+
+.release-view .release-detail .eyebrow,
+.release-view .section-heading-row h3 {
+  color: color-mix(in srgb, var(--release-accent, #31b6c5) 72%, var(--text));
+}
+
+.release-view .release-artist-link,
+.release-view .release-featured-artists a {
+  color: color-mix(in srgb, var(--release-accent, #31b6c5) 78%, var(--text));
+}
+
+.release-view .stat-pill,
+.release-view .track-item,
+.release-view .lyrics-panel,
+.release-view .review-feed-item {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 30%, var(--line));
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--release-accent, #31b6c5) 11%, var(--glass)),
+      color-mix(in srgb, var(--release-accent, #31b6c5) 5%, var(--glass-soft))
+    );
+}
+
+.release-view .track-item:hover,
+.release-view .track-item.is-open {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 54%, transparent);
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--release-accent, #31b6c5) 19%, var(--glass)),
+      color-mix(in srgb, var(--release-accent, #31b6c5) 8%, var(--glass-soft))
+    );
+}
+
+.release-view .track-number {
+  color: color-mix(in srgb, var(--release-accent, #31b6c5) 82%, var(--text));
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 17%, var(--glass-soft));
+}
+
+.release-view .track-link-btn,
+.release-view .track-compact-btn,
+.release-view .track-like-btn,
+.release-view .track-options > summary {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 34%, var(--line));
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 10%, var(--glass-soft));
+}
+
+.release-view .track-link-btn:hover,
+.release-view .track-compact-btn:hover,
+.release-view .track-like-btn:hover,
+.release-view .track-options > summary:hover {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 58%, transparent);
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 20%, var(--glass));
+}
+
+.release-view .album-tracklist-panel {
+  border-top: 1px solid color-mix(in srgb, var(--release-accent, #31b6c5) 26%, var(--line));
+}
+
+:root[data-theme="light"] .artist-card {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 32%, var(--panel-border));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 15%, #fff),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 5%, #f5fafc)
+  );
+}
+
+:root[data-theme="light"] .artist-card:hover {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 52%, var(--panel-border));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 23%, #fff),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 10%, #f2f7fa)
+  );
+}
+
+:root[data-theme="light"] .release-view .release-detail {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 36%, var(--panel-border));
+  background:
+    radial-gradient(ellipse at 12% 0%, color-mix(in srgb, var(--release-accent, #31b6c5) 19%, transparent), transparent 62%),
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--release-accent, #31b6c5) 12%, #fff),
+      color-mix(in srgb, var(--release-accent, #31b6c5) 5%, #f4fafc)
+    );
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--release-accent, #31b6c5) 14%, transparent);
+}
+
+:root[data-theme="light"] .release-view .stat-pill,
+:root[data-theme="light"] .release-view .track-item,
+:root[data-theme="light"] .release-view .lyrics-panel,
+:root[data-theme="light"] .release-view .review-feed-item {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 28%, var(--panel-border));
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--release-accent, #31b6c5) 10%, #fff),
+      color-mix(in srgb, var(--release-accent, #31b6c5) 4%, #f6fafc)
+    );
+}
+
+:root[data-theme="light"] .release-view .track-item:hover,
+:root[data-theme="light"] .release-view .track-item.is-open {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 54%, var(--panel-border));
+  background:
+    linear-gradient(
+      125deg,
+      color-mix(in srgb, var(--release-accent, #31b6c5) 18%, #fff),
+      color-mix(in srgb, var(--release-accent, #31b6c5) 8%, #f3f9fc)
+    );
+}
+
+:root[data-theme="light"] .release-view .track-number {
+  color: color-mix(in srgb, var(--release-accent, #31b6c5) 72%, var(--text));
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 14%, #fff);
+}
+
+:root[data-theme="light"] .release-view .track-link-btn,
+:root[data-theme="light"] .release-view .track-compact-btn,
+:root[data-theme="light"] .release-view .track-like-btn,
+:root[data-theme="light"] .release-view .track-options > summary {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 34%, var(--panel-border));
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 8%, #fff);
+}
+
+:root[data-theme="light"] .release-view .track-link-btn:hover,
+:root[data-theme="light"] .release-view .track-compact-btn:hover,
+:root[data-theme="light"] .release-view .track-like-btn:hover,
+:root[data-theme="light"] .release-view .track-options > summary:hover {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 56%, var(--panel-border));
+  background: color-mix(in srgb, var(--release-accent, #31b6c5) 18%, #fff);
+}
+
+:root[data-theme="light"] .release-view .album-tracklist-panel {
+  border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 26%, var(--panel-border));
+}
+
+:root[data-theme="light"] .artist-detail-page .artist-section-heading .eyebrow,
+:root[data-theme="light"] .artist-detail-page .artist-about .eyebrow,
+:root[data-theme="light"] .artist-detail-page .artist-page-tabs a:hover {
+  color: var(--artist-accent, var(--primary-strong));
+}
+
+:root[data-theme="light"] .artist-detail-page .artist-release-row {
+  border-color: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 16%, transparent);
+  background: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 6%, #fff);
+}
+
+:root[data-theme="light"] .artist-detail-page .artist-release-row:hover {
+  border-color: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 42%, var(--panel-border));
+  background: color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 14%, #fff);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--release-accent, var(--artist-accent, #31b6c5)) 12%, transparent);
+}
+
+:root[data-theme="light"] .artist-detail-page .artist-about {
+  border-color: color-mix(in srgb, var(--artist-accent, #31b6c5) 30%, var(--panel-border));
+  background:
+    radial-gradient(ellipse at 0% 0%, color-mix(in srgb, var(--artist-accent, #31b6c5) 12%, transparent), transparent 66%),
+    color-mix(in srgb, var(--artist-accent, #31b6c5) 6%, #fff);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.82), var(--shadow-soft);
+}
+
+:root[data-theme="light"] .release-view .release-detail > img {
+  box-shadow:
+    0 22px 48px rgba(42,59,78,0.2),
+    0 0 0 1px color-mix(in srgb, var(--release-accent, #31b6c5) 44%, transparent),
+    0 0 34px color-mix(in srgb, var(--release-accent, #31b6c5) 23%, transparent);
+}
+
+:root[data-theme="light"] .release-view .release-detail .eyebrow,
+:root[data-theme="light"] .release-view .release-artist-link,
+:root[data-theme="light"] .release-view .release-featured-artists a {
+  color: color-mix(in srgb, var(--release-accent, #31b6c5) 76%, var(--text));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .topbar.is-hidden-on-scroll {
+    transition-duration: 0.01ms;
+    transition-delay: 0s;
   }
 }
