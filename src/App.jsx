@@ -415,7 +415,11 @@ function ProtectedRoute({ admin = false, children }) {
 }
 
 export default function App() {
-  const [theme, setTheme] = useState(() => localStorage.getItem('musicfy-theme') === 'light' ? 'light' : 'dark');
+  const [theme, setTheme] = useState(() => {
+    const savedTheme = localStorage.getItem('musicfy-theme');
+    if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  });
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -963,31 +967,6 @@ function Navbar({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
-  const [isTopbarHidden, setIsTopbarHidden] = useState(false);
-  const lastScrollY = useRef(0);
-  const scrollFrameRef = useRef(null);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (scrollFrameRef.current) return;
-      scrollFrameRef.current = window.requestAnimationFrame(() => {
-        scrollFrameRef.current = null;
-      const currentScrollY = window.scrollY;
-      if (currentScrollY > lastScrollY.current && currentScrollY > 60) {
-        setIsTopbarHidden(true);
-      } else if (currentScrollY < lastScrollY.current) {
-        setIsTopbarHidden(false);
-      }
-      lastScrollY.current = currentScrollY > 0 ? currentScrollY : 0;
-      });
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', handleScroll);
-      if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current);
-    };
-  }, []);
 
   useEffect(() => {
     if (!query.trim()) {
@@ -1016,14 +995,20 @@ function Navbar({ theme, onToggleTheme }) {
   }, [query]);
 
   return (
-    <header className={`topbar glass-panel${isTopbarHidden ? ' topbar-hidden' : ''}${user?.is_suspended ? ' is-account-suspended' : ''}`}>
+    <header className={`topbar glass-panel${user?.is_suspended ? ' is-account-suspended' : ''}`}>
       <div className="brand-wrap">
         <Link to="/" className="brand">MUSICFY</Link>
       </div>
 
       {!user?.is_suspended && (
         <div className="search-wrap">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Pesquisar artistas ou lançamentos" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Pesquisar artistas ou lançamentos"
+            aria-label="Pesquisar artistas ou lançamentos"
+          />
           {results.length > 0 && (
             <div className="search-results">
               {results.map((item) => (
