@@ -13731,7 +13731,7 @@ summary,
 }
 
 @media (hover: hover) and (pointer: fine) {
-  button:not(:disabled):hover:not(.close-btn):not(.close-lyrics-btn):not(.lyrics-viewer-close):not(.story-share-close):not(.danger-btn):not(.track-like-btn):not(.review-like-btn) {
+  button:not(:disabled):hover:not(.close-btn):not(.close-lyrics-btn):not(.lyrics-viewer-close):not(.story-share-close):not(.danger-btn):not(.track-like-btn):not(.review-like-btn):not(.home-featured-arrow) {
     filter: brightness(1.05) saturate(1.08);
     transform: translateY(-1px);
     box-shadow: 0 8px 18px color-mix(in srgb, var(--secondary) 16%, transparent);
@@ -13758,7 +13758,7 @@ summary,
   }
 }
 
-button:not(:disabled):active,
+button:not(:disabled):active:not(.home-featured-arrow),
 a[href]:active,
 [role="button"]:active,
 summary:active {
