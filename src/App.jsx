@@ -1335,6 +1335,7 @@ function FeaturedCarousel({ slides, user }) {
       className="home-featured-carousel"
       aria-label="Álbuns em destaque"
       aria-roledescription="carrossel"
+      style={{ '--release-accent': activeSlide.accent_color || activeSlide.artist_accent_color || '#31b6c5' }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => { pointerStartX.current = null; }}
@@ -1352,7 +1353,6 @@ function FeaturedCarousel({ slides, user }) {
       <article
         className="home-featured-slide"
         key={activeSlide.id}
-        style={{ '--release-accent': activeSlide.accent_color || activeSlide.artist_accent_color || '#31b6c5' }}
       >
         <img
           className="home-featured-banner"
@@ -3608,7 +3608,7 @@ function ChatPage() {
                     <button
                       type="submit"
                       className="chat-send-button"
-                      disabled={isSending || isLoadingReview || (!draft.trim() && !attachment && !sharedReview && !sharedMusic)}
+                      disabled={isSending || (!draft.trim() && !attachment && !sharedReview && !sharedMusic)}
                     >
                       {isSending ? 'Enviando…' : 'Enviar'}
                     </button>
