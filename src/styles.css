@@ -13249,6 +13249,14 @@ body {
   border-top: 1px solid color-mix(in srgb, var(--release-accent, #31b6c5) 18%, var(--line));
 }
 
+.release-view .review-feed-item .review-actions:has(.review-owner-actions) {
+  justify-content: flex-start;
+}
+
+.release-view .review-feed-item .review-actions:has(.review-owner-actions) .review-owner-actions {
+  margin-left: auto;
+}
+
 :root[data-theme="light"] .release-view .review-feed-item {
   border-color: color-mix(in srgb, var(--release-accent, #31b6c5) 24%, var(--panel-border));
   background: linear-gradient(135deg, #fff, color-mix(in srgb, var(--release-accent, #31b6c5) 5%, #f6f9fc));
