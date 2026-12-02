@@ -3709,26 +3709,28 @@ textarea {
 
 .profile-page .profile-toolbar {
   min-width: 0;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 24px;
-  background: color-mix(in srgb, var(--glass) 88%, transparent);
-  box-shadow: var(--shadow-soft);
+  gap: 20px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .profile-page .profile-tabs {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
-  gap: 4px;
+  gap: clamp(14px, 2.4vw, 28px);
   overflow-x: auto;
   flex-wrap: nowrap;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--glass-strong) 72%, transparent);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   scrollbar-width: none;
 }
 
@@ -3737,32 +3739,49 @@ textarea {
 }
 
 .profile-page .profile-tabs button {
+  position: relative;
+  display: inline-flex;
   flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0.6rem 1rem;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--muted);
-  font-weight: 700;
+  font-size: 0.92rem;
+  font-weight: 600;
   white-space: nowrap;
-  transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+  transition: color 180ms ease;
 }
 
 .profile-page .profile-tabs button:hover {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--primary) 9%, var(--glass-soft));
-  color: var(--text);
+  border: 0;
+  background: transparent;
+  color: var(--primary);
   transform: none;
+  filter: none;
   box-shadow: none;
 }
 
 .profile-page .profile-tabs button.is-active {
-  border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
-  background: color-mix(in srgb, var(--primary) 16%, var(--glass-strong));
+  border: 0;
+  background: transparent;
   color: var(--text);
-  font-weight: 800;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 13%, transparent);
+  font-weight: 750;
+  box-shadow: none;
+}
+
+.profile-page .profile-tabs button.is-active::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--primary);
+  content: "";
 }
 
 .profile-page .profile-toolbar .profile-edit-btn {
@@ -3773,9 +3792,9 @@ textarea {
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 12px;
   background: var(--glass-soft);
   color: var(--text);
   font-size: 0.84rem;
@@ -3788,7 +3807,7 @@ textarea {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--primary) 38%, var(--line));
   background: color-mix(in srgb, var(--primary) 10%, var(--glass-soft));
-  box-shadow: 0 5px 14px color-mix(in srgb, var(--primary) 12%, transparent);
+  box-shadow: none;
 }
 
 .profile-overview,
@@ -10285,10 +10304,10 @@ textarea {
 }
 
 :root[data-theme="light"] .profile-page .profile-tabs button.is-active {
-  border-color: color-mix(in srgb, var(--primary) 34%, var(--line));
-  background: color-mix(in srgb, var(--primary) 16%, var(--glass-strong));
-  color: var(--text);
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 13%, transparent);
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  box-shadow: none;
 }
 
 :root[data-theme="light"] .primary-btn:hover,
@@ -12098,49 +12117,47 @@ body {
 
 @media (max-width: 600px) {
   .profile-page .profile-toolbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-    padding: 7px;
-    border-radius: 20px;
+    flex-wrap: nowrap;
+    gap: 12px;
   }
 
   .profile-page .profile-toolbar .profile-tabs {
     display: flex;
     flex: 1 1 auto;
-    width: 100%;
-    gap: 2px;
-    padding: 3px;
+    gap: 12px;
   }
 
   .profile-page .profile-toolbar .profile-tabs button {
     justify-content: center;
     text-align: center;
-    padding: 0.58rem 0.75rem;
+    min-height: 46px;
+    padding: 0 1px;
     font-size: 0.76rem;
   }
 
   .profile-page .profile-toolbar .profile-edit-btn {
-    justify-self: end;
     min-height: 38px;
-    padding-inline: 12px;
+    padding-inline: 10px;
     font-size: 0.74rem;
   }
 }
 
 @media (max-width: 380px) {
   .profile-page .profile-toolbar {
-    gap: 6px;
-    padding: 6px;
+    gap: 8px;
+  }
+
+  .profile-page .profile-toolbar .profile-tabs {
+    gap: 10px;
   }
 
   .profile-page .profile-toolbar .profile-tabs button {
-    padding-inline: 0.6rem;
+    padding-inline: 0;
     font-size: 0.7rem;
   }
 
   .profile-page .profile-toolbar .profile-edit-btn {
-    padding-inline: 10px;
+    padding-inline: 8px;
   }
 }
 
