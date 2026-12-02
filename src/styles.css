@@ -19,7 +19,7 @@
     radial-gradient(circle at top left, rgba(78, 194, 177, 0.24), transparent 26%),
     radial-gradient(circle at top right, rgba(34, 115, 255, 0.18), transparent 24%),
     linear-gradient(180deg, #090b0f 0%, #10151b 74%, #0a0d12 100%);
-  --panel-background: linear-gradient(145deg, rgba(18, 59, 61, 0.94), rgba(17, 40, 59, 0.97));
+  --panel-background: linear-gradient(145deg, rgba(14, 40, 42, 0.951), rgba(10, 24, 35, 0.97));
   --panel-border: rgba(120, 221, 211, 0.2);
   --control-background: rgba(255, 255, 255, 0.08);
   --control-border: rgba(255, 255, 255, 0.16);
@@ -1919,6 +1919,11 @@ select option:checked {
   background: rgba(127,145,172,0.08);
 }
 
+.home-feed-tabs.is-mobile-only,
+.home-feed-tabs .home-discover-tab {
+  display: none;
+}
+
 .home-feed-tabs button {
   min-height: 38px;
   border: 0;
@@ -2238,6 +2243,15 @@ select option:checked {
 .home-right-rail {
   position: sticky;
   top: 108px;
+  align-self: start;
+  max-height: calc(100vh - 124px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+
+.home-right-rail::-webkit-scrollbar {
+  display: none;
 }
 
 .home-recent-panel {
@@ -7132,7 +7146,38 @@ textarea {
   }
 
   .home-right-rail {
+    display: none;
     position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .home-page.is-discover-active .home-social-feed > :not(.home-feed-tabs) {
+    display: none;
+  }
+
+  .home-page.is-discover-active .home-right-rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-page.is-discover-active .home-social-note {
+    display: none;
+  }
+
+  .home-feed-tabs {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .home-feed-tabs .home-discover-tab {
+    display: block;
+  }
+
+  .home-feed-tabs.is-mobile-only {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -13873,12 +13918,13 @@ summary:active {
 }
 
 
-/* Open track menus must escape the stacking context created by each glass card. */
+/* Open menus must escape each card's paint containment and stack above following cards. */
 .release-view .track-item {
   overflow: visible;
 }
 
 .release-view .track-item:has(.track-options[open]) {
+  content-visibility: visible;
   position: relative;
   z-index: 30;
 }

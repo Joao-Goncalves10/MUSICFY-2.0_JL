@@ -1466,6 +1466,7 @@ function HomePage() {
   const [followingReviews, setFollowingReviews] = useState([]);
   const [generalReviews, setGeneralReviews] = useState([]);
   const [feedMode, setFeedMode] = useState('following');
+  const [homeSection, setHomeSection] = useState('feed');
   const [featuredSlides, setFeaturedSlides] = useState([]);
   const [recentReleases, setRecentReleases] = useState([]);
   const [feedQuery, setFeedQuery] = useState('');
@@ -1502,6 +1503,16 @@ function HomePage() {
 
     return () => { active = false; };
   }, [user?.id]);
+
+  useEffect(() => {
+    const desktopBreakpoint = window.matchMedia('(min-width: 901px)');
+    const resetHomeSection = (event) => {
+      if (event.matches) setHomeSection('feed');
+    };
+
+    desktopBreakpoint.addEventListener('change', resetHomeSection);
+    return () => desktopBreakpoint.removeEventListener('change', resetHomeSection);
+  }, []);
 
   const handleReviewLikeChange = (reviewId, liked, likeCount) => {
     setFollowingReviews((current) => current.map((review) => (
@@ -1540,14 +1551,19 @@ function HomePage() {
   ));
 
   return (
-    <div className="home-page">
+    <div className={`home-page${homeSection === 'discover' ? ' is-discover-active' : ''}`}>
       <section className="home-feed-column">
         <FeaturedCarousel slides={featuredSlides} user={user} />
         <header className="home-feed-heading">
           <div>
-            <p className="eyebrow">Música compartilhada</p>
-            <h1>Seu feed</h1>
-            <p>{user ? (feedMode === 'following' ? 'Resenhas de quem você segue.' : 'Todas as resenhas da comunidade.') : 'Descubra o que as pessoas estão ouvindo.'}</p>
+            <p className="eyebrow">{homeSection === 'discover' ? 'Descobertas musicais' : 'Música compartilhada'}</p>
+            <h1>{homeSection === 'discover' ? 'Descubra' : 'Seu feed'}</h1>
+            <p>{homeSection === 'discover'
+              ? 'Lançamentos recentes e novidades para ouvir.'
+              : user
+                ? (feedMode === 'following' ? 'Resenhas de quem você segue.' : 'Todas as resenhas da comunidade.')
+                : 'Descubra o que as pessoas estão ouvindo.'}
+            </p>
           </div>
           {/* <Link to={user ? '/social' : '/auth'} className="home-network-link">
             {user ? 'Encontrar pessoas' : 'Entrar'}
@@ -1594,28 +1610,47 @@ function HomePage() {
             </select>
           </div>
 
-          {user && (
-            <div className="home-feed-tabs" role="tablist" aria-label="Tipo de feed">
+          <div
+            className={`home-feed-tabs${user ? ' has-following' : ' is-mobile-only'}`}
+            role="tablist"
+            aria-label="Seções da página inicial"
+          >
+            {user && (
               <button
                 type="button"
                 role="tab"
-                aria-selected={feedMode === 'following'}
-                className={feedMode === 'following' ? 'is-active' : ''}
-                onClick={() => setFeedMode('following')}
+                aria-selected={homeSection === 'feed' && feedMode === 'following'}
+                className={homeSection === 'feed' && feedMode === 'following' ? 'is-active' : ''}
+                onClick={() => {
+                  setFeedMode('following');
+                  setHomeSection('feed');
+                }}
               >
                 Seguindo
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'general'}
-                className={feedMode === 'general' ? 'is-active' : ''}
-                onClick={() => setFeedMode('general')}
-              >
-                Para você
-              </button>
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeSection === 'feed' && (!user || feedMode === 'general')}
+              className={homeSection === 'feed' && (!user || feedMode === 'general') ? 'is-active' : ''}
+              onClick={() => {
+                setFeedMode('general');
+                setHomeSection('feed');
+              }}
+            >
+              Para você
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`home-discover-tab${homeSection === 'discover' ? ' is-active' : ''}`}
+              aria-selected={homeSection === 'discover'}
+              onClick={() => setHomeSection('discover')}
+            >
+              Descubra
+            </button>
+          </div>
 
           {error && <p className="error-text" role="alert">{error}</p>}
           {isLoading ? (
