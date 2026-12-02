@@ -3753,6 +3753,7 @@ textarea {
   font-size: 0.92rem;
   font-weight: 600;
   white-space: nowrap;
+  box-shadow: none;
   transition: color 180ms ease;
 }
 

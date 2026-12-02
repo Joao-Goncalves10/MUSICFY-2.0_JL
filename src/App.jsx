@@ -4448,7 +4448,7 @@ function ReleaseDetailPage() {
             {user?.role === 'ADMIN' && (
               <button
                 type="button"
-                className="danger-btn compact-btn"
+                className="secondary-btn"
                 onClick={deleteRelease}
                 disabled={isDeletingRelease}
                 aria-label={`Excluir ${release.title}`}
