@@ -9,6 +9,7 @@
   --text: #f5f7ff;
   --muted: #a7b0c3;
   --primary: #9be5c7;
+  --text-accent: var(--primary);
   --primary-strong: #7ad8a5;
   --secondary: #6ef0ad;
   --secondary-soft: #ffd38b;
@@ -46,7 +47,8 @@
   --line: rgba(30, 48, 69, 0.12);
   --text: #1a2636;
   --muted: #647286;
-  --primary: #85e4d1;
+  --primary: #7bc9b9;
+  --text-accent: #245b4b;
   --primary-strong: #42b384;
   --secondary: #36a96a;
   --secondary-soft: #d3b859;
@@ -14002,4 +14004,70 @@ summary:active {
     min-width: min(280px, calc(100vw - 24px));
     max-width: calc(100vw - 24px);
   }
+}
+
+:root[data-theme="light"] .notification-mark-all,
+:root[data-theme="light"] .section-header a,
+:root[data-theme="light"] .home-social-note a,
+:root[data-theme="light"] .home-empty-mark,
+:root[data-theme="light"] .home-social-note > span,
+:root[data-theme="light"] .explore-section-heading .eyebrow,
+:root[data-theme="light"] .release-card-rating,
+:root[data-theme="light"] .explore-filter-label,
+:root[data-theme="light"] .artist-main-action:hover,
+:root[data-theme="light"] .profile-page .profile-tabs button:hover,
+:root[data-theme="light"] .playlist-create-copy .eyebrow,
+:root[data-theme="light"] .profile-stat-icon,
+:root[data-theme="light"] .profile-bio-mark,
+:root[data-theme="light"] .profile-review-heading .eyebrow,
+:root[data-theme="light"] .profile-review-title:hover,
+:root[data-theme="light"] .playlist-create-art,
+:root[data-theme="light"] .playlist-invite-heading > small,
+:root[data-theme="light"] .playlist-invite-result > b,
+:root[data-theme="light"] .profile-playlist-copy small,
+:root[data-theme="light"] .tracklist-create-playlist,
+:root[data-theme="light"] .profile-empty-state > span,
+:root[data-theme="light"] .profile-social-list-heading .eyebrow,
+:root[data-theme="light"] .social-hero .eyebrow,
+:root[data-theme="light"] .social-user-link:hover strong,
+:root[data-theme="light"] .review-author-link:hover strong,
+:root[data-theme="light"] .review-album-summary span,
+:root[data-theme="light"] .review-score,
+:root[data-theme="light"] .auth-brand-mark,
+:root[data-theme="light"] .auth-eyebrow,
+:root[data-theme="light"] .auth-intro-copy h1 span,
+:root[data-theme="light"] .auth-community-icon,
+:root[data-theme="light"] .side-dock-link.is-active,
+:root[data-theme="light"] .search-result-type,
+:root[data-theme="light"] .profile-page .profile-tabs button.is-active,
+:root[data-theme="light"] .password-toggle:hover,
+:root[data-theme="light"] .auth-text-button,
+:root[data-theme="light"] .review-modal .review-modal-header .eyebrow,
+:root[data-theme="light"] .review-track-ratings > summary::after,
+:root[data-theme="light"] .review-modal .review-score strong,
+:root[data-theme="light"] .review-modal .review-gif-picker > label span,
+:root[data-theme="light"] .release-view .track-share-btn:hover,
+:root[data-theme="light"] .release-view .track-options-popover a:hover,
+:root[data-theme="light"] .release-view .release-artist-link,
+:root[data-theme="light"] .release-view .release-artist-link:hover,
+:root[data-theme="light"] .artist-page-tabs a:hover,
+:root[data-theme="light"] .musicbrainz-attribution a,
+:root[data-theme="light"] .account-approval-notice strong,
+:root[data-theme="light"] .admin-section-tab.is-active strong,
+:root[data-theme="light"] .admin-section-kicker,
+:root[data-theme="light"] .moderation-avatar,
+:root[data-theme="light"] .moderation-status {
+  color: var(--text-accent);
+}
+
+:root[data-theme="light"] .profile-review-card .profile-review-heading .eyebrow {
+  color: color-mix(in srgb, var(--card-accent) 28%, var(--text-accent));
+}
+
+:root[data-theme="light"] .profile-track-ranking .profile-track-rank-position {
+  color: color-mix(in srgb, var(--card-accent, var(--text-accent)) 30%, var(--text-accent));
+}
+
+:root[data-theme="light"] .youtube-global-player-track .youtube-global-player-countdown {
+  color: color-mix(in srgb, var(--player-accent, var(--text-accent)) 30%, var(--text-accent));
 }
