@@ -10650,8 +10650,8 @@ body {
 }
 
 :root[data-theme="light"] .home-recent-release:hover {
-  background: rgba(44, 128, 92, 0.08);
-  border-color: rgba(44, 128, 92, 0.24);
+  background: color-mix(in srgb, var(--release-accent, #2563eb) 12%, rgba(255, 255, 255, 0.84));
+  border-color: color-mix(in srgb, var(--release-accent, #2563eb) 40%, var(--panel-border));
 }
 
 /* Corrige contraste de textos e botões na página de Álbum/Lançamento */
