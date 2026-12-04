@@ -1205,6 +1205,7 @@ function NotificationCenter() {
   const { user, updateUser } = useAuth();
   const navigate = useNavigate();
   const rootRef = useRef(null);
+  const popoverRef = useRef(null);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
@@ -1261,6 +1262,28 @@ function NotificationCenter() {
       document.removeEventListener('pointerdown', closeOnOutsideClick);
       document.removeEventListener('keydown', closeOnEscape);
     };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const keepPopoverInViewport = () => {
+      const popover = popoverRef.current;
+      if (!popover) return;
+
+      popover.style.removeProperty('--notification-popover-shift');
+      const bounds = popover.getBoundingClientRect();
+      const viewportPadding = 12;
+      const horizontalShift = bounds.left < viewportPadding
+        ? viewportPadding - bounds.left
+        : bounds.right > window.innerWidth - viewportPadding
+          ? window.innerWidth - viewportPadding - bounds.right
+          : 0;
+      popover.style.setProperty('--notification-popover-shift', `${horizontalShift}px`);
+    };
+
+    keepPopoverInViewport();
+    window.addEventListener('resize', keepPopoverInViewport);
+    return () => window.removeEventListener('resize', keepPopoverInViewport);
   }, [isOpen]);
 
   const markAllAsRead = async () => {
@@ -1356,7 +1379,7 @@ function NotificationCenter() {
       </button>
 
       {isOpen && (
-        <section className="notification-popover" id="notification-popover" aria-label="Notificações" aria-busy={isLoading}>
+        <section ref={popoverRef} className="notification-popover" id="notification-popover" aria-label="Notificações" aria-busy={isLoading}>
           <header className="notification-popover-header">
             <div>
               <strong>Notificações</strong>
@@ -4270,7 +4293,7 @@ function ChatPage() {
                         event.currentTarget.form?.requestSubmit();
                       }
                     }}
-                    placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
+                    placeholder="Escreva uma mensagem…"
                     maxLength={2000}
                     rows={2}
                     aria-label="Escreva uma mensagem"
@@ -4278,7 +4301,7 @@ function ChatPage() {
                   />
                   <div className="chat-composer-footer">
                     <div className="chat-composer-tools">
-                      <label className="chat-attach-button">
+                      <label className="chat-attach-button" aria-label="Anexar imagem ou GIF" title="Anexar imagem ou GIF">
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/gif,image/webp"
@@ -4286,16 +4309,21 @@ function ChatPage() {
                           disabled={isSending}
                         />
                         <span aria-hidden="true">▧</span>
-                        Imagem / GIF
+                        <span className="chat-attach-label">Imagem / GIF</span>
                       </label>
                       <span className="chat-character-count">{draft.length}/2000</span>
                     </div>
                     <button
                       type="submit"
                       className="chat-send-button"
+                      aria-label={isSending ? 'Enviando mensagem' : 'Enviar mensagem'}
                       disabled={isSending || (!draft.trim() && !attachment && !sharedReview && !sharedMusic)}
                     >
-                      {isSending ? 'Enviando…' : 'Enviar'}
+                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="m22 2-7 20-4-9-9-4Z" />
+                        <path d="M22 2 11 13" />
+                      </svg>
+                      <span className="chat-send-label">{isSending ? 'Enviando…' : 'Enviar'}</span>
                     </button>
                   </div>
                 </form>
