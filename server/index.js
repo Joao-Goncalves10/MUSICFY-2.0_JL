@@ -2369,6 +2369,42 @@ app.post('/api/reviews/:id/comments', requireAuth, async (req, res) => {
   return res.status(201).json({ comment });
 });
 
+app.put('/api/review-comments/:id', requireAuth, async (req, res) => {
+  const commentId = parsePositiveId(req.params.id);
+  if (!commentId) return res.status(400).json({ error: 'Comment ID is invalid.' });
+  if (typeof req.body?.comment_text !== 'string') {
+    return res.status(400).json({ error: 'Comment text is required.' });
+  }
+
+  const commentText = req.body.comment_text.trim();
+  if (!commentText || commentText.length > 500) {
+    return res.status(400).json({ error: 'Comments must contain between 1 and 500 characters.' });
+  }
+
+  const comment = await getDb('SELECT id, user_id FROM review_comments WHERE id = ?', [commentId]);
+  if (!comment) return res.status(404).json({ error: 'Comment not found.' });
+  if (Number(comment.user_id) !== Number(req.user.id) && req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'You can only edit your own comments.' });
+  }
+
+  await runDb('UPDATE review_comments SET comment_text = ? WHERE id = ?', [commentText, commentId]);
+  return res.json({ comment: { id: commentId, comment_text: commentText } });
+});
+
+app.delete('/api/review-comments/:id', requireAuth, async (req, res) => {
+  const commentId = parsePositiveId(req.params.id);
+  if (!commentId) return res.status(400).json({ error: 'Comment ID is invalid.' });
+
+  const comment = await getDb('SELECT id, user_id FROM review_comments WHERE id = ?', [commentId]);
+  if (!comment) return res.status(404).json({ error: 'Comment not found.' });
+  if (Number(comment.user_id) !== Number(req.user.id) && req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'You can only delete your own comments.' });
+  }
+
+  await runDb('DELETE FROM review_comments WHERE id = ?', [commentId]);
+  return res.json({ message: 'Comment deleted.' });
+});
+
 app.post('/api/review-comments/:id/like', requireAuth, async (req, res) => {
   const commentId = parsePositiveId(req.params.id);
   if (!commentId) return res.status(400).json({ error: 'Comment ID is invalid.' });
