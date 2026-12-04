@@ -3271,6 +3271,9 @@ function ChatPage() {
   const [contactSearch, setContactSearch] = useState('');
   const [contactResults, setContactResults] = useState([]);
   const [isSearchingContacts, setIsSearchingContacts] = useState(false);
+  const [followedUsers, setFollowedUsers] = useState([]);
+  const [isLoadingFollowedUsers, setIsLoadingFollowedUsers] = useState(false);
+  const [followedUsersError, setFollowedUsersError] = useState('');
   const [activeContact, setActiveContact] = useState(null);
   const [activeGroupDetails, setActiveGroupDetails] = useState(null);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
@@ -3353,6 +3356,26 @@ function ChatPage() {
   }, [user?.id]);
 
   useEffect(() => {
+    let active = true;
+    setIsLoadingFollowedUsers(true);
+    setFollowedUsersError('');
+    api.get(`/users/${user.id}/following`)
+      .then((response) => {
+        if (active) setFollowedUsers(response.data || []);
+      })
+      .catch((error) => {
+        if (active) {
+          setFollowedUsers([]);
+          setFollowedUsersError(error.response?.data?.error || 'Não foi possível carregar as sugestões de pessoas.');
+        }
+      })
+      .finally(() => {
+        if (active) setIsLoadingFollowedUsers(false);
+      });
+    return () => { active = false; };
+  }, [user.id]);
+
+  useEffect(() => {
     const query = contactSearch.trim();
     if (query.length < 2) {
       setContactResults([]);
@@ -3361,8 +3384,10 @@ function ChatPage() {
     }
 
     let active = true;
+    setContactResults([]);
+    setInboxError('');
+    setIsSearchingContacts(true);
     const timer = window.setTimeout(async () => {
-      setIsSearchingContacts(true);
       try {
         const response = await api.get('/users', { params: { q: query } });
         if (active) setContactResults(response.data || []);
@@ -3383,15 +3408,21 @@ function ChatPage() {
 
   useEffect(() => {
     const query = groupMemberSearch.trim();
-    if (!isCreateGroupOpen || query.length < 2) {
+    if (!isCreateGroupOpen) {
       setGroupMemberResults([]);
+      setIsSearchingGroupMembers(false);
+      return undefined;
+    }
+    if (query.length < 2) {
+      setGroupMemberResults(followedUsers);
       setIsSearchingGroupMembers(false);
       return undefined;
     }
 
     let active = true;
+    setGroupMemberResults([]);
+    setIsSearchingGroupMembers(true);
     const timer = window.setTimeout(async () => {
-      setIsSearchingGroupMembers(true);
       try {
         const response = await api.get('/users', { params: { q: query } });
         if (active) {
@@ -3411,7 +3442,7 @@ function ChatPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [groupMemberSearch, isCreateGroupOpen]);
+  }, [groupMemberSearch, isCreateGroupOpen, followedUsers]);
 
   useEffect(() => {
     if (!isCreateGroupOpen) return undefined;
@@ -3733,6 +3764,9 @@ function ChatPage() {
       : groups.find((group) => String(group.id) === String(activeGroupId)))
     : null;
   const hasActiveThread = Boolean(selectedContact || selectedGroup);
+  const followedContactSuggestions = followedUsers
+    .filter((person) => !conversations.some((contact) => String(contact.id) === String(person.id)))
+    .slice(0, 5);
 
   return (
     <div className="content-stack chat-page">
@@ -3784,7 +3818,7 @@ function ChatPage() {
               type="search"
               value={contactSearch}
               onChange={(event) => setContactSearch(event.target.value)}
-              placeholder="Buscar pessoas"
+              placeholder="Buscar nome ou @usuário"
               maxLength={100}
             />
           </label>
@@ -3797,7 +3831,9 @@ function ChatPage() {
             </p>
           )}
           <div className="chat-contact-list">
-            {contactSearch.trim().length >= 2 ? (
+            {contactSearch.trim().length === 1 ? (
+              <p className="chat-inbox-empty">Digite pelo menos 2 caracteres para buscar.</p>
+            ) : contactSearch.trim().length >= 2 ? (
               isSearchingContacts ? (
                 <p className="chat-inbox-empty" role="status">Buscando pessoas…</p>
               ) : contactResults.length ? contactResults.map((contact) => (
@@ -3810,7 +3846,7 @@ function ChatPage() {
                   <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
                   <span>
                     <strong>{contact.full_name || contact.username}</strong>
-                    <small>@{contact.username} · Nova conversa</small>
+                    <small>@{contact.username}{contact.followed_by_user ? ' · Você segue' : ' · Nova conversa'}</small>
                   </span>
                 </button>
               )) : (
@@ -3820,8 +3856,29 @@ function ChatPage() {
               )
             ) : isLoadingInbox ? (
               <p className="chat-inbox-empty">Carregando conversas…</p>
-            ) : groups.length || conversations.length ? (
+            ) : groups.length || conversations.length || followedContactSuggestions.length || isLoadingFollowedUsers || followedUsersError ? (
               <>
+                {followedContactSuggestions.length > 0 && (
+                  <section className="chat-followed-suggestions" aria-label="Sugestões de pessoas que você segue">
+                    <h3>Comece uma conversa</h3>
+                    {followedContactSuggestions.map((contact) => (
+                      <button
+                        type="button"
+                        key={`suggestion-${contact.id}`}
+                        className="chat-contact-option"
+                        onClick={() => selectContact(contact)}
+                      >
+                        <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                        <span>
+                          <strong>{contact.full_name || contact.username}</strong>
+                          <small>@{contact.username} · Você segue</small>
+                        </span>
+                      </button>
+                    ))}
+                  </section>
+                )}
+                {isLoadingFollowedUsers && !followedUsers.length && <p className="chat-inbox-empty" role="status">Carregando sugestões…</p>}
+                {followedUsersError && <p className="chat-inbox-empty" role="alert">{followedUsersError}</p>}
                 {groups.map((group) => {
                   const lastMessagePreview = group.last_message_body
                     || (group.last_message_image_id ? 'Imagem ou GIF' : '')
@@ -4180,14 +4237,12 @@ function ChatPage() {
                   setGroupMemberSearch(event.target.value);
                   setGroupCreateError('');
                 }}
-                placeholder="Digite um nome ou @usuário"
+                placeholder="Buscar nome ou @usuário"
                 maxLength={100}
               />
             </label>
             <div className="chat-group-search-results" aria-live="polite">
-              {groupMemberSearch.trim().length < 2 ? (
-                <p>Digite pelo menos 2 caracteres para buscar.</p>
-              ) : isSearchingGroupMembers ? (
+              {isSearchingGroupMembers || (!groupMemberSearch.trim() && isLoadingFollowedUsers) ? (
                 <p role="status">Buscando pessoas…</p>
               ) : groupMemberResults.length ? (
                 groupMemberResults.map((member) => {
@@ -4203,12 +4258,18 @@ function ChatPage() {
                       <img src={member.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
                       <span>
                         <strong>{member.full_name || member.username}</strong>
-                        <small>@{member.username}</small>
+                        <small>@{member.username}{member.followed_by_user ? ' · Você segue' : ''}</small>
                       </span>
                       <span className="chat-group-member-check" aria-hidden="true">{isSelected ? '✓' : '+'}</span>
                     </button>
                   );
                 })
+              ) : groupMemberSearch.trim().length < 2 ? (
+                <p role={followedUsersError ? 'alert' : undefined}>
+                  {followedUsersError || (groupMemberSearch.trim()
+                    ? 'Digite mais um caractere para buscar outras pessoas.'
+                    : 'Você ainda não segue ninguém. Digite um nome ou @usuário para buscar.')}
+                </p>
               ) : (
                 <p>Nenhuma pessoa encontrada.</p>
               )}
@@ -6052,6 +6113,7 @@ function ProfilePage() {
   const [showPlaylistCreator, setShowPlaylistCreator] = useState(false);
   const [playlistInviteQuery, setPlaylistInviteQuery] = useState('');
   const [playlistInviteResults, setPlaylistInviteResults] = useState([]);
+  const [playlistInviteSearchError, setPlaylistInviteSearchError] = useState('');
   const [playlistInviteUsers, setPlaylistInviteUsers] = useState([]);
   const [isLoadingPlaylistInvites, setIsLoadingPlaylistInvites] = useState(false);
   const [socialListMode, setSocialListMode] = useState('');
@@ -6129,31 +6191,40 @@ function ProfilePage() {
   useEffect(() => {
     const query = playlistInviteQuery.trim();
     const canSearchPeople = Boolean(profile && user && Number(user.id) === Number(profile.user.id) && isAccountApproved(user));
-    if (!canSearchPeople || query.length < 2) {
+    if (!canSearchPeople || !showPlaylistCreator) {
       setPlaylistInviteResults([]);
       setIsLoadingPlaylistInvites(false);
+      setPlaylistInviteSearchError('');
       return undefined;
     }
 
     let active = true;
+    setPlaylistInviteResults([]);
     setIsLoadingPlaylistInvites(true);
+    setPlaylistInviteSearchError('');
     const timer = window.setTimeout(() => {
-      api.get('/users', { params: { q: query } })
+      const request = query.length >= 2
+        ? api.get('/users', { params: { q: query } })
+        : api.get(`/users/${user.id}/following`);
+      request
         .then((response) => {
           if (active) setPlaylistInviteResults(response.data || []);
         })
-        .catch(() => {
-          if (active) setPlaylistInviteResults([]);
+        .catch((error) => {
+          if (active) {
+            setPlaylistInviteResults([]);
+            setPlaylistInviteSearchError(error.response?.data?.error || 'Não foi possível carregar sugestões de pessoas.');
+          }
         })
         .finally(() => {
           if (active) setIsLoadingPlaylistInvites(false);
         });
-    }, 220);
+    }, query.length >= 2 ? 220 : 0);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [playlistInviteQuery, profile?.user?.id, user?.id]);
+  }, [playlistInviteQuery, profile?.user?.id, showPlaylistCreator, user?.id]);
 
   const saveProfile = async () => {
     setProfileSaveError('');
@@ -6214,6 +6285,7 @@ function ProfilePage() {
       setPlaylistIsPublic(true);
       setPlaylistInviteQuery('');
       setPlaylistInviteResults([]);
+      setPlaylistInviteSearchError('');
       setPlaylistInviteUsers([]);
       setShowPlaylistCreator(false);
       await loadProfile();
@@ -6318,11 +6390,14 @@ function ProfilePage() {
     || normalizeGenre(`${favorite.track_title} ${favorite.release_title} ${favorite.artist_name}`).includes(normalizedFavoriteQuery)
   ));
   const getRelationshipLabel = (person) => {
-    if (person.is_following && person.is_follower) return 'Amigos';
-    if (person.is_following) return 'Seguindo';
+    if ((person.is_following || person.followed_by_user) && person.is_follower) return 'Amigos';
+    if (person.is_following || person.followed_by_user) return 'Você segue';
     if (person.is_follower) return 'Segue você';
     return 'Na comunidade';
   };
+  const visiblePlaylistInviteResults = playlistInviteResults.filter((person) => (
+    !playlistInviteUsers.some((selected) => Number(selected.id) === Number(person.id))
+  ));
 
   return (
     <div className="content-stack profile-page">
@@ -6839,7 +6914,7 @@ function ProfilePage() {
                     <div className="playlist-invite-heading">
                       <div>
                         <strong>Convidar amigos</strong>
-                        <span>Escolha quem vai montar essa playlist com você.</span>
+                        <span>Sugestões de quem você segue. Busque também por nome ou @usuário.</span>
                       </div>
                       {playlistInviteUsers.length > 0 && <small>{playlistInviteUsers.length} selecionado{playlistInviteUsers.length === 1 ? '' : 's'}</small>}
                     </div>
@@ -6862,28 +6937,28 @@ function ProfilePage() {
                         ))}
                       </div>
                     )}
-                    {(isLoadingPlaylistInvites || playlistInviteResults.length > 0) && (
-                      <div className="playlist-invite-results">
-                        {isLoadingPlaylistInvites ? (
-                          <p>Buscando pessoas…</p>
-                        ) : playlistInviteResults
-                          .filter((person) => !playlistInviteUsers.some((selected) => Number(selected.id) === Number(person.id)))
-                          .map((person) => (
-                            <button key={person.id} type="button" className="playlist-invite-result" onClick={() => addPlaylistInvite(person)} aria-pressed={playlistInviteUsers.some((selected) => Number(selected.id) === Number(person.id))}>
-                              <img src={person.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
-                              <span>
-                                <strong>{person.full_name || person.username}</strong>
-                                <small>@{person.username} · {getRelationshipLabel(person)}</small>
-                              </span>
-                              <b aria-hidden="true">+</b>
-                            </button>
-                          ))}
-                        {!isLoadingPlaylistInvites && playlistInviteResults.length > 0 && playlistInviteResults.every((person) => playlistInviteUsers.some((selected) => Number(selected.id) === Number(person.id))) && (
-                          <p>Todas as pessoas encontradas já foram selecionadas.</p>
-                        )}
-                      </div>
-                    )}
-                    {playlistInviteQuery.trim().length === 1 && <small className="playlist-invite-hint">Digite pelo menos 2 caracteres para pesquisar.</small>}
+                    <div className="playlist-invite-results">
+                      {isLoadingPlaylistInvites ? (
+                        <p role="status">Buscando pessoas…</p>
+                      ) : playlistInviteSearchError ? (
+                        <p role="alert">{playlistInviteSearchError}</p>
+                      ) : visiblePlaylistInviteResults.length ? visiblePlaylistInviteResults.map((person) => (
+                        <button key={person.id} type="button" className="playlist-invite-result" onClick={() => addPlaylistInvite(person)} aria-pressed={playlistInviteUsers.some((selected) => Number(selected.id) === Number(person.id))}>
+                          <img src={person.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                          <span>
+                            <strong>{person.full_name || person.username}</strong>
+                            <small>@{person.username} · {getRelationshipLabel(person)}</small>
+                          </span>
+                          <b aria-hidden="true">+</b>
+                        </button>
+                      ))
+                      : playlistInviteResults.length
+                        ? <p>Todas as pessoas encontradas já foram selecionadas.</p>
+                        : playlistInviteQuery.trim().length >= 2
+                          ? <p>Nenhuma pessoa encontrada. Confira o nome ou @usuário.</p>
+                          : <p>Você ainda não segue ninguém. Busque para encontrar pessoas.</p>}
+                    </div>
+                    {playlistInviteQuery.trim().length === 1 && <small className="playlist-invite-hint">Digite mais um caractere para buscar toda a comunidade. Enquanto isso, veja suas sugestões.</small>}
                   </div>
                   <button type="submit" className="primary-btn" disabled={isCreatingPlaylist}>
                     {isCreatingPlaylist ? 'Criando...' : 'Criar playlist'}
