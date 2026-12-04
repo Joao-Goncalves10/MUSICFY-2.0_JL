@@ -2493,10 +2493,15 @@ function ReviewComments({ review, user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [comments, setComments] = useState([]);
   const [draft, setDraft] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editDraft, setEditDraft] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [savingCommentId, setSavingCommentId] = useState(null);
+  const [deletingCommentId, setDeletingCommentId] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [submitError, setSubmitError] = useState('');
+  const [commentActionError, setCommentActionError] = useState({ id: null, message: '' });
   const [loadAttempt, setLoadAttempt] = useState(0);
   const commentsId = `review-comments-${review.id}`;
 
@@ -2537,6 +2542,69 @@ function ReviewComments({ review, user }) {
     }
   };
 
+  const canManageComment = (comment) => Boolean(
+    user
+    && isAccountApproved(user)
+    && (Number(user.id) === Number(comment.user_id) || user.role === 'ADMIN')
+  );
+
+  const startEditingComment = (comment) => {
+    setEditingCommentId(Number(comment.id));
+    setEditDraft(comment.comment_text);
+    setCommentActionError({ id: null, message: '' });
+  };
+
+  const saveComment = async (event, comment) => {
+    event.preventDefault();
+    const commentText = editDraft.trim();
+    if (!commentText || savingCommentId != null) {
+      if (!commentText) setCommentActionError({ id: Number(comment.id), message: 'O comentário não pode ficar vazio.' });
+      return;
+    }
+
+    setSavingCommentId(Number(comment.id));
+    setCommentActionError({ id: null, message: '' });
+    try {
+      const response = await api.put(`/review-comments/${comment.id}`, { comment_text: commentText });
+      setComments((current) => current.map((item) => (
+        Number(item.id) === Number(comment.id)
+          ? { ...item, comment_text: response.data.comment.comment_text }
+          : item
+      )));
+      setEditingCommentId(null);
+      setEditDraft('');
+    } catch (requestError) {
+      setCommentActionError({
+        id: Number(comment.id),
+        message: requestError.response?.data?.error || 'Não foi possível editar este comentário.',
+      });
+    } finally {
+      setSavingCommentId(null);
+    }
+  };
+
+  const deleteComment = async (comment) => {
+    if (!window.confirm('Excluir este comentário? Esta ação não pode ser desfeita.')) return;
+
+    setDeletingCommentId(Number(comment.id));
+    setCommentActionError({ id: null, message: '' });
+    try {
+      await api.delete(`/review-comments/${comment.id}`);
+      setComments((current) => current.filter((item) => Number(item.id) !== Number(comment.id)));
+      if (editingCommentId === Number(comment.id)) {
+        setEditingCommentId(null);
+        setEditDraft('');
+      }
+    } catch (requestError) {
+      setCommentActionError({
+        id: Number(comment.id),
+        message: requestError.response?.data?.error || 'Não foi possível excluir este comentário.',
+      });
+    } finally {
+      setDeletingCommentId(null);
+    }
+  };
+
   return (
     <>
       <button
@@ -2572,23 +2640,86 @@ function ReviewComments({ review, user }) {
             </div>
           ) : comments.length ? (
             <div className="review-comment-list">
-              {comments.map((comment) => (
-                <article key={comment.id} className="review-comment">
-                  <img
-                    src={comment.avatar_url || imagePlaceholder}
-                    onError={(event) => handleImageError(event, imagePlaceholder)}
-                    alt=""
-                  />
-                  <div>
-                    <header>
-                      <strong>{comment.full_name || comment.username}</strong>
-                      <time dateTime={getDateTimeAttribute(comment.created_at)}>{formatDateTime(comment.created_at)}</time>
-                    </header>
-                    <p>{comment.comment_text}</p>
-                  </div>
-                  <ReviewCommentLikeButton comment={comment} user={user} />
-                </article>
-              ))}
+              {comments.map((comment) => {
+                const isEditingComment = editingCommentId === Number(comment.id);
+                const isDeletingComment = deletingCommentId === Number(comment.id);
+                return (
+                  <article key={comment.id} className="review-comment">
+                    <img
+                      src={comment.avatar_url || imagePlaceholder}
+                      onError={(event) => handleImageError(event, imagePlaceholder)}
+                      alt=""
+                    />
+                    <div>
+                      <header>
+                        <strong>{comment.full_name || comment.username}</strong>
+                        <time dateTime={getDateTimeAttribute(comment.created_at)}>{formatDateTime(comment.created_at)}</time>
+                      </header>
+                      {isEditingComment ? (
+                        <form className="review-comment-edit-form" onSubmit={(event) => void saveComment(event, comment)}>
+                          <textarea
+                            value={editDraft}
+                            onChange={(event) => setEditDraft(event.target.value)}
+                            maxLength={500}
+                            rows={3}
+                            aria-label="Editar comentário"
+                            disabled={savingCommentId === Number(comment.id)}
+                            autoFocus
+                          />
+                          <div>
+                            <button
+                              type="button"
+                              className="review-comment-edit-cancel"
+                              onClick={() => {
+                                setEditingCommentId(null);
+                                setEditDraft('');
+                                setCommentActionError({ id: null, message: '' });
+                              }}
+                              disabled={savingCommentId === Number(comment.id)}
+                            >
+                              Cancelar
+                            </button>
+                            <button type="submit" disabled={savingCommentId === Number(comment.id) || !editDraft.trim()}>
+                              {savingCommentId === Number(comment.id) ? 'Salvando…' : 'Salvar'}
+                            </button>
+                          </div>
+                        </form>
+                      ) : (
+                        <>
+                          <p>{comment.comment_text}</p>
+                          {canManageComment(comment) && (
+                            <div className="review-comment-owner-actions">
+                              <button
+                                type="button"
+                                onClick={() => startEditingComment(comment)}
+                                disabled={isDeletingComment}
+                                aria-label="Editar comentário"
+                              >
+                                <EditActionIcon />
+                                Editar
+                              </button>
+                              <button
+                                type="button"
+                                className="is-danger"
+                                onClick={() => void deleteComment(comment)}
+                                disabled={isDeletingComment}
+                                aria-label="Excluir comentário"
+                              >
+                                <span aria-hidden="true">×</span>
+                                {isDeletingComment ? 'Excluindo…' : 'Excluir'}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      )}
+                      {commentActionError.id === Number(comment.id) && commentActionError.message && (
+                        <p className="review-comment-action-error" role="alert">{commentActionError.message}</p>
+                      )}
+                    </div>
+                    <ReviewCommentLikeButton comment={comment} user={user} />
+                  </article>
+                );
+              })}
             </div>
           ) : (
             <p className="review-comments-status">Ainda não há comentários. Seja a primeira pessoa a comentar.</p>

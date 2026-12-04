@@ -5496,6 +5496,116 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.review-comment-owner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.review-comment-owner-actions button {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.69rem;
+  box-shadow: none;
+}
+
+.review-comment-owner-actions button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--review-comments-accent) 24%, var(--line));
+  background: color-mix(in srgb, var(--review-comments-accent) 9%, var(--glass-soft));
+  color: var(--review-comments-accent);
+  box-shadow: none;
+}
+
+.review-comment-owner-actions button.is-danger:hover:not(:disabled) {
+  border-color: rgba(255, 107, 145, 0.28);
+  background: rgba(255, 107, 145, 0.08);
+  color: #ff6b91;
+}
+
+.review-comment-owner-actions svg {
+  width: 14px;
+  height: 14px;
+}
+
+.review-comment-owner-actions button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.review-comment-action-error {
+  color: #e27182 !important;
+  font-size: 0.72rem !important;
+}
+
+.review-comment-edit-form {
+  display: grid;
+  gap: 8px;
+}
+
+.review-comment-edit-form textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--review-comments-accent) 26%, var(--line));
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--control-background) 94%, var(--bg));
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.review-comment-edit-form textarea:focus {
+  border-color: var(--review-comments-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--review-comments-accent) 28%, transparent);
+  outline: none;
+}
+
+.review-comment-edit-form > div {
+  display: flex;
+  justify-content: flex-end;
+  gap: 7px;
+}
+
+.review-comment-edit-form button {
+  min-height: 34px;
+  padding: 6px 11px;
+  border: 1px solid color-mix(in srgb, var(--review-comments-accent) 28%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--review-comments-accent) 14%, var(--glass-soft));
+  color: var(--review-comments-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.review-comment-edit-form button[type="submit"] {
+  border-color: transparent;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--review-comments-accent) 80%, #fff),
+    var(--review-comments-accent)
+  );
+  color: #fff;
+}
+
+.review-comment-edit-form .review-comment-edit-cancel {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+}
+
+.review-comment-edit-form button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .review-comment-like-control {
   display: grid;
   grid-column: 3;
