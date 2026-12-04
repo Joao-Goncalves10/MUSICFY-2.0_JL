@@ -11784,6 +11784,7 @@ body {
 }
 
 :root[data-theme="light"] .youtube-global-player-window-actions button,
+:root[data-theme="light"] .youtube-global-player-inline-actions button,
 :root[data-theme="light"] .youtube-global-player-actions button,
 :root[data-theme="light"] .youtube-minimized-player button {
   background: color-mix(in srgb, var(--player-accent, #31b6c5) 12%, #fff);
@@ -11791,6 +11792,7 @@ body {
 }
 
 :root[data-theme="light"] .youtube-global-player-window-actions button:hover,
+:root[data-theme="light"] .youtube-global-player-inline-actions button:hover,
 :root[data-theme="light"] .youtube-global-player-actions button:hover,
 :root[data-theme="light"] .youtube-minimized-player button:hover {
   background: color-mix(in srgb, var(--player-accent, #31b6c5) 24%, #fff);
@@ -11817,7 +11819,15 @@ body {
   gap: 5px;
 }
 
+.youtube-global-player-inline-actions {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+
 .youtube-global-player-window-actions button,
+.youtube-global-player-inline-actions button,
 .youtube-minimized-player button {
   display: grid;
   width: 28px;
@@ -11833,6 +11843,7 @@ body {
 }
 
 .youtube-global-player-window-actions button:hover,
+.youtube-global-player-inline-actions button:hover,
 .youtube-minimized-player button:hover {
   border-color: color-mix(in srgb, var(--player-accent, #31b6c5) 70%, #fff);
   background: color-mix(in srgb, var(--player-accent, #31b6c5) 32%, #1a2028);

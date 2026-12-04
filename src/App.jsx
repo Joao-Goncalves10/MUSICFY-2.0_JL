@@ -500,6 +500,7 @@ function AlbumVideoPlayerProvider({ children }) {
   const countdownTimerRef = useRef(null);
   const countdownIntervalRef = useRef(null);
   const playerHostRef = useRef(null);
+  const previousPathnameRef = useRef(pathname);
   const [inlineBounds, setInlineBounds] = useState(null);
   const currentTrack = queue[currentIndex] || null;
   const isInline = Boolean(currentTrack && pathname === `/releases/${currentTrack.releaseId}`);
@@ -692,6 +693,13 @@ function AlbumVideoPlayerProvider({ children }) {
   }, [hasStarted]);
 
   useEffect(() => {
+    if (previousPathnameRef.current !== pathname && !isInline && hasStarted && !isPlayerClosed) {
+      setIsMinimized(true);
+    }
+    previousPathnameRef.current = pathname;
+  }, [pathname, isInline, hasStarted, isPlayerClosed]);
+
+  useEffect(() => {
     if (isInline || !currentTrack || !playerRef.current || !window.YT?.PlayerState) return;
     const state = playerRef.current.getPlayerState();
     const { PLAYING, PAUSED, ENDED } = window.YT.PlayerState;
@@ -760,7 +768,7 @@ function AlbumVideoPlayerProvider({ children }) {
   };
   const showInlinePlayer = isInline && inlineBounds && !isMinimized && !isPlayerClosed;
   const showMiniPlayer = !isInline && hasStarted && currentTrack && !isMinimized && !isPlayerClosed;
-  const showMinimizedPlayer = isMinimized && hasStarted && currentTrack && !isPlayerClosed;
+  const showMinimizedPlayer = isMinimized && currentTrack && !isPlayerClosed;
   const rootStyle = showInlinePlayer
     ? {
       '--player-accent': currentTrack?.accentColor || '#31b6c5',
@@ -785,6 +793,18 @@ function AlbumVideoPlayerProvider({ children }) {
           style={rootStyle}
         >
           <div className="youtube-global-player-video" ref={playerHostRef} />
+          {showInlinePlayer && (
+            <div className="youtube-global-player-inline-actions">
+              <button
+                type="button"
+                onClick={() => setIsMinimized(true)}
+                aria-label="Minimizar player"
+                title="Minimizar"
+              >
+                −
+              </button>
+            </div>
+          )}
           {showMiniPlayer && (
             <div className="youtube-global-player-controls">
               <div className="youtube-global-player-toolbar">
