@@ -608,6 +608,10 @@ function AlbumVideoPlayerProvider({ children }) {
     setProgress({ current: 0, duration: 0 });
   }, [clearAutoAdvance]);
 
+  const minimizePlayer = useCallback(() => {
+    if (hasStarted && !isPlayerClosed) setIsMinimized(true);
+  }, [hasStarted, isPlayerClosed]);
+
   useEffect(() => {
     if (!queue.length) return undefined;
     let active = true;
@@ -768,7 +772,7 @@ function AlbumVideoPlayerProvider({ children }) {
   };
   const showInlinePlayer = isInline && inlineBounds && !isMinimized && !isPlayerClosed;
   const showMiniPlayer = !isInline && hasStarted && currentTrack && !isMinimized && !isPlayerClosed;
-  const showMinimizedPlayer = isMinimized && currentTrack && !isPlayerClosed;
+  const showMinimizedPlayer = isMinimized && hasStarted && currentTrack && !isPlayerClosed;
   const rootStyle = showInlinePlayer
     ? {
       '--player-accent': currentTrack?.accentColor || '#31b6c5',
@@ -781,8 +785,9 @@ function AlbumVideoPlayerProvider({ children }) {
   const contextValue = useMemo(() => ({
     registerAlbum,
     selectTrack,
+    minimizePlayer,
     currentTrack,
-  }), [registerAlbum, selectTrack, currentTrack]);
+  }), [registerAlbum, selectTrack, minimizePlayer, currentTrack]);
 
   return (
     <AlbumVideoPlayerContext.Provider value={contextValue}>
@@ -797,7 +802,7 @@ function AlbumVideoPlayerProvider({ children }) {
             <div className="youtube-global-player-inline-actions">
               <button
                 type="button"
-                onClick={() => setIsMinimized(true)}
+                onClick={minimizePlayer}
                 aria-label="Minimizar player"
                 title="Minimizar"
               >
@@ -5015,7 +5020,7 @@ function ArtistCard({ artist }) {
 function ReleaseDetailPage() {
   const { releaseId } = useParams();
   const { user } = useAuth();
-  const { registerAlbum, selectTrack, currentTrack: globalCurrentTrack } = useContext(AlbumVideoPlayerContext);
+  const { registerAlbum, selectTrack, minimizePlayer, currentTrack: globalCurrentTrack } = useContext(AlbumVideoPlayerContext);
   const setShellAccent = useContext(ShellAccentContext);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -5412,6 +5417,7 @@ function ReleaseDetailPage() {
       setOpenLyricsTrackId(null);
       return;
     }
+    minimizePlayer();
     setLyricsDisplayMode(track.lyrics ? 'lyrics' : 'translation');
     setOpenLyricsTrackId(track.id);
   };
