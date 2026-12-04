@@ -2856,11 +2856,15 @@ app.post('/api/notifications/read-all', requireAuth, async (req, res) => {
 });
 
 app.get('/api/users', requireAuth, async (req, res) => {
-  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-  if (query.length > 100) return res.status(400).json({ error: 'A busca deve ter no máximo 100 caracteres.' });
-  if (query.length === 1) return res.status(400).json({ error: 'Digite pelo menos 2 caracteres para buscar pessoas.' });
+  const rawQuery = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (rawQuery.length > 100) return res.status(400).json({ error: 'A busca deve ter no máximo 100 caracteres.' });
+  const query = rawQuery.replace(/^@+/, '').trim();
+  if (query.length === 1 && !rawQuery.startsWith('@')) {
+    return res.status(400).json({ error: 'Digite pelo menos 2 caracteres para buscar pessoas.' });
+  }
 
   const pattern = `%${query}%`;
+  const prefixPattern = `${query}%`;
   const users = await allDb(`
     SELECT u.id, u.username, u.full_name, u.avatar_url, u.bio,
       (SELECT COUNT(*) FROM user_follows f WHERE f.followed_id = u.id) AS follower_count,
@@ -2891,7 +2895,15 @@ app.get('/api/users', requireAuth, async (req, res) => {
       AND u.is_suspended = 0
       AND u.is_approved = 1
       AND (? = '' OR u.username LIKE ? OR u.full_name LIKE ?)
-    ORDER BY relationship_priority ASC, u.created_at DESC, u.id DESC
+    ORDER BY CASE
+        WHEN LOWER(u.username) = LOWER(?) THEN 0
+        WHEN LOWER(u.full_name) = LOWER(?) THEN 1
+        WHEN LOWER(u.username) LIKE LOWER(?) THEN 2
+        WHEN LOWER(u.full_name) LIKE LOWER(?) THEN 3
+        ELSE 4
+      END ASC,
+      relationship_priority ASC,
+      u.created_at DESC, u.id DESC
     LIMIT 30
   `, [
     req.user.id,
@@ -2905,6 +2917,10 @@ app.get('/api/users', requireAuth, async (req, res) => {
     query,
     pattern,
     pattern,
+    query,
+    query,
+    prefixPattern,
+    prefixPattern,
   ]);
 
   return res.json(users);
