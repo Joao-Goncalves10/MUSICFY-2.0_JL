@@ -2329,16 +2329,26 @@ app.post('/api/reviews/:id/like', requireAuth, async (req, res) => {
 });
 
 app.get('/api/messages/unread-count', requireAuth, async (req, res) => {
-  const result = await getDb(
-    'SELECT COUNT(*) AS unread_count FROM direct_messages WHERE recipient_id = ? AND read_at IS NULL',
-    [req.user.id]
-  );
-  return res.json({ unread_count: Number(result.unread_count || 0) });
+  const [directUnread, groupUnread] = await Promise.all([
+    getDb(
+      'SELECT COUNT(*) AS unread_count FROM direct_messages WHERE recipient_id = ? AND read_at IS NULL',
+      [req.user.id]
+    ),
+    getDb(`
+      SELECT COUNT(*) AS unread_count
+      FROM group_messages m
+      JOIN message_group_members member ON member.group_id = m.group_id
+      WHERE member.user_id = ? AND m.sender_id <> ? AND m.id > member.last_read_message_id
+    `, [req.user.id, req.user.id]),
+  ]);
+  return res.json({
+    unread_count: Number(directUnread.unread_count || 0) + Number(groupUnread.unread_count || 0),
+  });
 });
 
 app.get('/api/messages/conversations', requireAuth, async (req, res) => {
   const userId = req.user.id;
-  const conversations = await allDb(`
+  const [conversations, groups] = await Promise.all([allDb(`
     SELECT u.id, u.username, u.full_name, u.avatar_url,
       m.body AS last_message_body, m.image_asset_id AS last_message_image_id,
       m.review_id AS last_message_review_id, m.sender_id AS last_message_sender_id,
@@ -2364,8 +2374,237 @@ app.get('/api/messages/conversations', requireAuth, async (req, res) => {
     WHERE u.is_suspended = 0 AND u.is_approved = 1
     ORDER BY m.id DESC
     LIMIT 100
-  `, [userId, userId, userId, userId, userId]);
-  return res.json({ conversations });
+  `, [userId, userId, userId, userId, userId]), allDb(`
+    SELECT g.id, g.name, g.created_by,
+      m.body AS last_message_body, m.image_asset_id AS last_message_image_id,
+      m.review_id AS last_message_review_id, m.shared_release_id AS last_message_release_id,
+      m.shared_track_id AS last_message_track_id, m.sender_id AS last_message_sender_id,
+      sender.full_name AS last_message_sender_name,
+      m.created_at AS last_message_created_at,
+      (m.sender_id = ?) AS last_message_is_mine,
+      (SELECT COUNT(*) FROM message_group_members participants WHERE participants.group_id = g.id) AS member_count,
+      (
+        SELECT COUNT(*)
+        FROM group_messages unread
+        WHERE unread.group_id = g.id
+          AND unread.sender_id <> ?
+          AND unread.id > member.last_read_message_id
+      ) AS unread_count
+    FROM message_group_members member
+    JOIN message_groups g ON g.id = member.group_id
+    LEFT JOIN group_messages m ON m.id = (
+      SELECT latest.id FROM group_messages latest
+      WHERE latest.group_id = g.id
+      ORDER BY latest.id DESC
+      LIMIT 1
+    )
+    LEFT JOIN users sender ON sender.id = m.sender_id
+    WHERE member.user_id = ?
+    ORDER BY m.id DESC, g.id DESC
+    LIMIT 100
+  `, [userId, userId, userId])]);
+  return res.json({ conversations, groups });
+});
+
+app.post('/api/messages/groups', requireAuth, async (req, res) => {
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const memberIds = req.body?.member_ids;
+  if (!name || name.length > 80) {
+    return res.status(400).json({ error: 'O nome do grupo deve ter entre 1 e 80 caracteres.' });
+  }
+  if (!Array.isArray(memberIds) || memberIds.length < 1 || memberIds.length > 30) {
+    return res.status(400).json({ error: 'Selecione de 1 a 30 pessoas para o grupo.' });
+  }
+  const parsedMemberIds = memberIds.map(parsePositiveId);
+  if (parsedMemberIds.some((id) => !id)
+    || parsedMemberIds.some((id) => id === req.user.id)
+    || new Set(parsedMemberIds).size !== parsedMemberIds.length) {
+    return res.status(400).json({ error: 'A lista de pessoas selecionadas é inválida.' });
+  }
+
+  const placeholders = parsedMemberIds.map(() => '?').join(', ');
+  const eligibleMembers = await allDb(`
+    SELECT id FROM users
+    WHERE id IN (${placeholders}) AND is_suspended = 0 AND is_approved = 1
+  `, parsedMemberIds);
+  if (eligibleMembers.length !== parsedMemberIds.length) {
+    return res.status(400).json({ error: 'Uma ou mais pessoas selecionadas não estão disponíveis.' });
+  }
+
+  const connection = await db.getConnection();
+  let groupId;
+  try {
+    await connection.beginTransaction();
+    const [groupResult] = await connection.execute(
+      'INSERT INTO message_groups (name, created_by) VALUES (?, ?)',
+      [name, req.user.id]
+    );
+    groupId = Number(groupResult.insertId);
+    const allMemberIds = [req.user.id, ...parsedMemberIds];
+    const memberValues = allMemberIds.map(() => '(?, ?)').join(', ');
+    await connection.execute(
+      `INSERT INTO message_group_members (group_id, user_id) VALUES ${memberValues}`,
+      allMemberIds.flatMap((userId) => [groupId, userId])
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  return res.status(201).json({
+    group: {
+      id: groupId,
+      name,
+      created_by: req.user.id,
+      member_count: parsedMemberIds.length + 1,
+    },
+  });
+});
+
+app.get('/api/messages/groups/:groupId/messages', requireAuth, async (req, res) => {
+  const groupId = parsePositiveId(req.params.groupId);
+  if (!groupId) return res.status(400).json({ error: 'ID do grupo inválido.' });
+
+  const group = await getDb(`
+    SELECT g.id, g.name, g.created_by
+    FROM message_groups g
+    JOIN message_group_members member ON member.group_id = g.id
+    WHERE g.id = ? AND member.user_id = ?
+  `, [groupId, req.user.id]);
+  if (!group) return res.status(404).json({ error: 'Grupo não encontrado.' });
+
+  const [members, messages] = await Promise.all([
+    allDb(`
+      SELECT u.id, u.username, u.full_name, u.avatar_url
+      FROM message_group_members member
+      JOIN users u ON u.id = member.user_id
+      WHERE member.group_id = ? AND u.is_suspended = 0 AND u.is_approved = 1
+      ORDER BY member.joined_at, u.id
+    `, [groupId]),
+    allDb(`
+      SELECT m.id, m.group_id, m.sender_id, m.body, m.review_id, m.shared_release_id, m.shared_track_id, m.created_at,
+        CASE WHEN m.image_asset_id IS NULL THEN NULL ELSE CONCAT('/api/images/', m.image_asset_id) END AS image_url,
+        sender.username AS sender_username, sender.full_name AS sender_full_name, sender.avatar_url AS sender_avatar_url,
+        rv.id AS shared_review_id, rv.rating AS shared_review_rating,
+        rv.review_text AS shared_review_text, rv.release_id AS shared_review_release_id,
+        rv_user.username AS shared_review_username, rv_user.full_name AS shared_review_full_name,
+        r.title AS shared_review_release_title, r.cover_url AS shared_review_release_cover,
+        a.name AS shared_review_artist_name, rm.gif_url AS shared_review_gif_url,
+        r.accent_color AS shared_review_release_accent, a.accent_color AS shared_review_artist_accent,
+        sr.title AS shared_release_title, sr.cover_url AS shared_release_cover, sra.name AS shared_release_artist_name,
+        st.title AS shared_track_title, st.duration AS shared_track_duration, str.title AS shared_track_release_title
+      FROM (
+        SELECT id FROM group_messages
+        WHERE group_id = ?
+        ORDER BY id DESC
+        LIMIT 100
+      ) recent
+      JOIN group_messages m ON m.id = recent.id
+      JOIN users sender ON sender.id = m.sender_id
+      LEFT JOIN reviews rv ON rv.id = m.review_id
+      LEFT JOIN users rv_user ON rv_user.id = rv.user_id AND rv_user.is_suspended = 0 AND rv_user.is_approved = 1
+      LEFT JOIN releases r ON r.id = rv.release_id
+      LEFT JOIN artists a ON a.id = r.artist_id
+      LEFT JOIN review_media rm ON rm.review_id = rv.id
+      LEFT JOIN releases sr ON sr.id = m.shared_release_id
+      LEFT JOIN artists sra ON sra.id = sr.artist_id
+      LEFT JOIN tracks st ON st.id = m.shared_track_id
+      LEFT JOIN releases str ON str.id = st.release_id
+      ORDER BY m.id ASC
+    `, [groupId]),
+  ]);
+
+  const latestMessage = messages[messages.length - 1];
+  if (latestMessage) {
+    await runDb(`
+      UPDATE message_group_members
+      SET last_read_message_id = GREATEST(last_read_message_id, ?)
+      WHERE group_id = ? AND user_id = ?
+    `, [latestMessage.id, groupId, req.user.id]);
+  }
+
+  return res.json({ group, members, messages });
+});
+
+app.post('/api/messages/groups/:groupId/messages', requireAuth, async (req, res) => {
+  const groupId = parsePositiveId(req.params.groupId);
+  if (!groupId) return res.status(400).json({ error: 'ID do grupo inválido.' });
+  const membership = await getDb(
+    'SELECT group_id FROM message_group_members WHERE group_id = ? AND user_id = ?',
+    [groupId, req.user.id]
+  );
+  if (!membership) return res.status(404).json({ error: 'Grupo não encontrado.' });
+
+  const rawBody = req.body?.body ?? '';
+  if (typeof rawBody !== 'string') return res.status(400).json({ error: 'O texto da mensagem deve ser válido.' });
+  const body = rawBody.trim();
+  if (body.length > 2000) return res.status(400).json({ error: 'As mensagens podem ter no máximo 2000 caracteres.' });
+
+  const imageUrl = req.body?.image_url;
+  let imageAssetId = null;
+  if (imageUrl != null && imageUrl !== '') {
+    if (typeof imageUrl !== 'string') return res.status(400).json({ error: 'A imagem da mensagem é inválida.' });
+    let imagePath;
+    try {
+      const parsedImageUrl = new URL(imageUrl, 'http://musicfy.local');
+      if (!['http:', 'https:'].includes(parsedImageUrl.protocol)) {
+        return res.status(400).json({ error: 'A imagem da mensagem é inválida.' });
+      }
+      imagePath = parsedImageUrl.pathname;
+    } catch {
+      return res.status(400).json({ error: 'A imagem da mensagem é inválida.' });
+    }
+
+    imageAssetId = imagePath.match(/^\/api\/images\/([a-f\d]{32})$/i)?.[1] || null;
+    if (!imageAssetId) return res.status(400).json({ error: 'Envie a imagem antes de anexá-la.' });
+    const imageAsset = await getDb('SELECT id FROM image_assets WHERE id = ?', [imageAssetId]);
+    if (!imageAsset) return res.status(404).json({ error: 'Imagem não encontrada.' });
+  }
+
+  const reviewId = req.body?.review_id == null || req.body.review_id === ''
+    ? null
+    : parsePositiveId(req.body.review_id);
+  if (req.body?.review_id != null && req.body.review_id !== '' && !reviewId) {
+    return res.status(400).json({ error: 'ID da resenha inválido.' });
+  }
+  if (reviewId) {
+    const review = await getDb(`
+      SELECT rv.id FROM reviews rv
+      JOIN users u ON u.id = rv.user_id
+      WHERE rv.id = ? AND u.is_suspended = 0 AND u.is_approved = 1
+    `, [reviewId]);
+    if (!review) return res.status(404).json({ error: 'Resenha não encontrada.' });
+  }
+
+  const sharedReleaseId = req.body?.shared_release_id == null || req.body.shared_release_id === ''
+    ? null
+    : parsePositiveId(req.body.shared_release_id);
+  const sharedTrackId = req.body?.shared_track_id == null || req.body.shared_track_id === ''
+    ? null
+    : parsePositiveId(req.body.shared_track_id);
+  if ((req.body?.shared_release_id != null && req.body.shared_release_id !== '' && !sharedReleaseId)
+    || (req.body?.shared_track_id != null && req.body.shared_track_id !== '' && !sharedTrackId)) {
+    return res.status(400).json({ error: 'O álbum ou música compartilhado é inválido.' });
+  }
+  if (sharedReleaseId && !await getDb('SELECT id FROM releases WHERE id = ?', [sharedReleaseId])) {
+    return res.status(404).json({ error: 'Álbum não encontrado.' });
+  }
+  if (sharedTrackId && !await getDb('SELECT id FROM tracks WHERE id = ?', [sharedTrackId])) {
+    return res.status(404).json({ error: 'Música não encontrada.' });
+  }
+  if (!body && !imageAssetId && !reviewId && !sharedReleaseId && !sharedTrackId) {
+    return res.status(400).json({ error: 'Escreva uma mensagem ou anexe uma imagem ou resenha.' });
+  }
+
+  const result = await runDb(`
+    INSERT INTO group_messages
+      (group_id, sender_id, body, image_asset_id, review_id, shared_release_id, shared_track_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `, [groupId, req.user.id, body || null, imageAssetId, reviewId, sharedReleaseId, sharedTrackId]);
+  return res.status(201).json({ message_id: result.id });
 });
 
 app.get('/api/messages/:userId', requireAuth, async (req, res) => {
