@@ -396,7 +396,11 @@ function AuthProvider({ children }) {
   };
 
   const updateUser = useCallback((updates) => {
-    setUser((current) => current ? { ...current, ...updates } : current);
+    setUser((current) => {
+      if (!current) return current;
+      const hasChanges = Object.entries(updates).some(([key, value]) => current[key] !== value);
+      return hasChanges ? { ...current, ...updates } : current;
+    });
   }, []);
 
   const value = useMemo(() => ({ token, user, login, logout, updateUser }), [token, user, updateUser]);
@@ -430,13 +434,15 @@ export default function App() {
 
 function AppContent({ theme, onToggleTheme }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   const [shellAccent, setShellAccent] = useState('');
+  const isAuthRoute = pathname === '/auth';
 
   return (
     <AlbumVideoPlayerProvider>
       <ShellAccentContext.Provider value={setShellAccent}>
         <div
-          className={`app-shell${shellAccent ? ' has-shell-accent' : ''}`}
+          className={`app-shell${shellAccent ? ' has-shell-accent' : ''}${isAuthRoute ? ' is-auth-route' : ''}`}
           style={shellAccent ? { '--shell-accent': shellAccent } : undefined}
         >
           <Navbar theme={theme} onToggleTheme={onToggleTheme} />
@@ -488,6 +494,7 @@ function AlbumVideoPlayerProvider({ children }) {
   const [playerError, setPlayerError] = useState('');
   const playerRef = useRef(null);
   const queueRef = useRef([]);
+  const pendingAlbumQueueRef = useRef([]);
   const currentIndexRef = useRef(0);
   const hasStartedRef = useRef(false);
   const countdownTimerRef = useRef(null);
@@ -515,8 +522,11 @@ function AlbumVideoPlayerProvider({ children }) {
   const registerAlbum = useCallback((tracks, preferredTrackId) => {
     if (!tracks.length) return;
 
+    pendingAlbumQueueRef.current = tracks;
     const previousQueue = queueRef.current;
     const sameAlbum = previousQueue[0]?.releaseId === tracks[0].releaseId;
+    if (previousQueue.length && !sameAlbum && hasStartedRef.current) return;
+
     const previousTrackId = sameAlbum ? previousQueue[currentIndexRef.current]?.id : null;
     let nextIndex = tracks.findIndex((track) => track.id === previousTrackId);
     if (nextIndex < 0) nextIndex = tracks.findIndex((track) => track.id === preferredTrackId);
@@ -533,19 +543,28 @@ function AlbumVideoPlayerProvider({ children }) {
   }, [clearAutoAdvance, isMinimized, isPlayerClosed, setCurrent]);
 
   const selectTrack = useCallback((trackId) => {
-    const nextIndex = queueRef.current.findIndex((track) => track.id === trackId);
+    let selectedQueue = queueRef.current;
+    let nextIndex = selectedQueue.findIndex((track) => track.id === trackId);
+    if (nextIndex < 0) {
+      selectedQueue = pendingAlbumQueueRef.current;
+      nextIndex = selectedQueue.findIndex((track) => track.id === trackId);
+    }
     if (nextIndex < 0) return;
 
     clearAutoAdvance();
     setPlayerError('');
     setProgress({ current: 0, duration: 0 });
-    setCurrent(queueRef.current, nextIndex);
+    pendingAlbumQueueRef.current = selectedQueue;
+    setCurrent(selectedQueue, nextIndex);
     hasStartedRef.current = true;
     setHasStarted(true);
     setIsMinimized(false);
     setIsPlayerClosed(false);
+    const selectedTrack = selectedQueue[nextIndex];
     window.requestAnimationFrame(() => {
-      playerRef.current?.loadVideoById(queueRef.current[nextIndex]?.videoId);
+      if (queueRef.current[currentIndexRef.current]?.id === selectedTrack.id) {
+        playerRef.current?.loadVideoById(selectedTrack.videoId);
+      }
     });
   }, [clearAutoAdvance, setCurrent]);
 
@@ -696,7 +715,11 @@ function AlbumVideoPlayerProvider({ children }) {
       return undefined;
     }
 
+    let measureFrame = null;
     const updateBounds = () => {
+      if (measureFrame) return;
+      measureFrame = window.requestAnimationFrame(() => {
+        measureFrame = null;
       const frame = document.getElementById('album-video-frame');
       if (!frame) return;
       const rect = frame.getBoundingClientRect();
@@ -709,15 +732,22 @@ function AlbumVideoPlayerProvider({ children }) {
           ? current
           : { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
       ));
+      });
     };
 
-    const observer = new MutationObserver(updateBounds);
-    observer.observe(document.body, { childList: true, subtree: true });
+    const frame = document.getElementById('album-video-frame');
+    const resizeObserver = frame && 'ResizeObserver' in window
+      ? new ResizeObserver(updateBounds)
+      : null;
+    if (frame) resizeObserver?.observe(frame);
     updateBounds();
+    const initialMeasure = window.setTimeout(updateBounds, 0);
     window.addEventListener('resize', updateBounds);
     window.addEventListener('scroll', updateBounds, true);
     return () => {
-      observer.disconnect();
+      resizeObserver?.disconnect();
+      window.clearTimeout(initialMeasure);
+      if (measureFrame) window.cancelAnimationFrame(measureFrame);
       window.removeEventListener('resize', updateBounds);
       window.removeEventListener('scroll', updateBounds, true);
     };
@@ -798,7 +828,10 @@ function AlbumVideoPlayerProvider({ children }) {
         document.body
       )}
       {showMinimizedPlayer && createPortal(
-        <div className="youtube-minimized-player">
+        <div
+          className="youtube-minimized-player"
+          style={{ '--player-accent': currentTrack.accentColor || '#31b6c5' }}
+        >
           <img src={currentTrack.coverUrl || imagePlaceholder} alt="" />
           <span>
             <strong>{currentTrack.title}</strong>
@@ -932,9 +965,13 @@ function Navbar({ theme, onToggleTheme }) {
   const [results, setResults] = useState([]);
   const [isTopbarHidden, setIsTopbarHidden] = useState(false);
   const lastScrollY = useRef(0);
+  const scrollFrameRef = useRef(null);
 
   useEffect(() => {
     const handleScroll = () => {
+      if (scrollFrameRef.current) return;
+      scrollFrameRef.current = window.requestAnimationFrame(() => {
+        scrollFrameRef.current = null;
       const currentScrollY = window.scrollY;
       if (currentScrollY > lastScrollY.current && currentScrollY > 60) {
         setIsTopbarHidden(true);
@@ -942,10 +979,14 @@ function Navbar({ theme, onToggleTheme }) {
         setIsTopbarHidden(false);
       }
       lastScrollY.current = currentScrollY > 0 ? currentScrollY : 0;
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (scrollFrameRef.current) window.cancelAnimationFrame(scrollFrameRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -1294,6 +1335,7 @@ function FeaturedCarousel({ slides, user }) {
       className="home-featured-carousel"
       aria-label="Álbuns em destaque"
       aria-roledescription="carrossel"
+      style={{ '--release-accent': activeSlide.accent_color || activeSlide.artist_accent_color || '#31b6c5' }}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
       onPointerCancel={() => { pointerStartX.current = null; }}
@@ -1311,7 +1353,6 @@ function FeaturedCarousel({ slides, user }) {
       <article
         className="home-featured-slide"
         key={activeSlide.id}
-        style={{ '--release-accent': activeSlide.accent_color || activeSlide.artist_accent_color || '#31b6c5' }}
       >
         <img
           className="home-featured-banner"
@@ -1425,6 +1466,7 @@ function HomePage() {
   const [followingReviews, setFollowingReviews] = useState([]);
   const [generalReviews, setGeneralReviews] = useState([]);
   const [feedMode, setFeedMode] = useState('following');
+  const [homeSection, setHomeSection] = useState('feed');
   const [featuredSlides, setFeaturedSlides] = useState([]);
   const [recentReleases, setRecentReleases] = useState([]);
   const [feedQuery, setFeedQuery] = useState('');
@@ -1461,6 +1503,16 @@ function HomePage() {
 
     return () => { active = false; };
   }, [user?.id]);
+
+  useEffect(() => {
+    const desktopBreakpoint = window.matchMedia('(min-width: 901px)');
+    const resetHomeSection = (event) => {
+      if (event.matches) setHomeSection('feed');
+    };
+
+    desktopBreakpoint.addEventListener('change', resetHomeSection);
+    return () => desktopBreakpoint.removeEventListener('change', resetHomeSection);
+  }, []);
 
   const handleReviewLikeChange = (reviewId, liked, likeCount) => {
     setFollowingReviews((current) => current.map((review) => (
@@ -1499,14 +1551,19 @@ function HomePage() {
   ));
 
   return (
-    <div className="home-page">
+    <div className={`home-page${homeSection === 'discover' ? ' is-discover-active' : ''}`}>
       <section className="home-feed-column">
         <FeaturedCarousel slides={featuredSlides} user={user} />
         <header className="home-feed-heading">
           <div>
-            <p className="eyebrow">Música compartilhada</p>
-            <h1>Seu feed</h1>
-            <p>{user ? (feedMode === 'following' ? 'Resenhas de quem você segue.' : 'Todas as resenhas da comunidade.') : 'Descubra o que as pessoas estão ouvindo.'}</p>
+            <p className="eyebrow">{homeSection === 'discover' ? 'Descobertas musicais' : 'Música compartilhada'}</p>
+            <h1>{homeSection === 'discover' ? 'Descubra' : 'Seu feed'}</h1>
+            <p>{homeSection === 'discover'
+              ? 'Lançamentos recentes e novidades para ouvir.'
+              : user
+                ? (feedMode === 'following' ? 'Resenhas de quem você segue.' : 'Todas as resenhas da comunidade.')
+                : 'Descubra o que as pessoas estão ouvindo.'}
+            </p>
           </div>
           {/* <Link to={user ? '/social' : '/auth'} className="home-network-link">
             {user ? 'Encontrar pessoas' : 'Entrar'}
@@ -1553,28 +1610,47 @@ function HomePage() {
             </select>
           </div>
 
-          {user && (
-            <div className="home-feed-tabs" role="tablist" aria-label="Tipo de feed">
+          <div
+            className={`home-feed-tabs${user ? ' has-following' : ' is-mobile-only'}`}
+            role="tablist"
+            aria-label="Seções da página inicial"
+          >
+            {user && (
               <button
                 type="button"
                 role="tab"
-                aria-selected={feedMode === 'following'}
-                className={feedMode === 'following' ? 'is-active' : ''}
-                onClick={() => setFeedMode('following')}
+                aria-selected={homeSection === 'feed' && feedMode === 'following'}
+                className={homeSection === 'feed' && feedMode === 'following' ? 'is-active' : ''}
+                onClick={() => {
+                  setFeedMode('following');
+                  setHomeSection('feed');
+                }}
               >
                 Seguindo
               </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={feedMode === 'general'}
-                className={feedMode === 'general' ? 'is-active' : ''}
-                onClick={() => setFeedMode('general')}
-              >
-                Para você
-              </button>
-            </div>
-          )}
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={homeSection === 'feed' && (!user || feedMode === 'general')}
+              className={homeSection === 'feed' && (!user || feedMode === 'general') ? 'is-active' : ''}
+              onClick={() => {
+                setFeedMode('general');
+                setHomeSection('feed');
+              }}
+            >
+              Para você
+            </button>
+            <button
+              type="button"
+              role="tab"
+              className={`home-discover-tab${homeSection === 'discover' ? ' is-active' : ''}`}
+              aria-selected={homeSection === 'discover'}
+              onClick={() => setHomeSection('discover')}
+            >
+              Descubra
+            </button>
+          </div>
 
           {error && <p className="error-text" role="alert">{error}</p>}
           {isLoading ? (
@@ -2168,6 +2244,15 @@ function ShareActionIcon() {
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 16V4m0 0 5 5m-5-5L7 9" />
       <path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" />
+    </svg>
+  );
+}
+
+function EditActionIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h4L18.5 9.5a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+      <path d="M13.5 6.5 17.5 10.5" />
     </svg>
   );
 }
@@ -3558,7 +3643,7 @@ function ChatPage() {
                     <button
                       type="submit"
                       className="chat-send-button"
-                      disabled={isSending || isLoadingReview || (!draft.trim() && !attachment && !sharedReview && !sharedMusic)}
+                      disabled={isSending || (!draft.trim() && !attachment && !sharedReview && !sharedMusic)}
                     >
                       {isSending ? 'Enviando…' : 'Enviar'}
                     </button>
@@ -3900,6 +3985,8 @@ function ReleaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [releaseInfo, setReleaseInfo] = useState(null);
+  const [releaseLoadError, setReleaseLoadError] = useState('');
+  const [isLoadingRelease, setIsLoadingRelease] = useState(true);
   const [reviewText, setReviewText] = useState('');
   const [reviewGifUrl, setReviewGifUrl] = useState('');
   const [rating, setRating] = useState(8);
@@ -3962,27 +4049,57 @@ function ReleaseDetailPage() {
     return () => setShellAccent('');
   }, [releaseAccent, setShellAccent]);
 
-  const load = async () => {
-    const releaseRes = await api.get(`/releases/${releaseId}`);
-    setReleaseInfo(releaseRes.data);
+  const load = async (isCurrent = () => true) => {
+    setReleaseLoadError('');
+    setIsLoadingRelease(true);
+    try {
+      const releaseRes = await api.get(`/releases/${releaseId}`);
+      const data = releaseRes.data;
+      if (!data?.release || !Array.isArray(data.tracks) || !Array.isArray(data.reviews)) {
+        throw new Error('Os dados deste álbum estão incompletos.');
+      }
+      if (!isCurrent()) return;
 
-    if (user) {
-      const [playlistsRes, profileRes, preSaveRes] = await Promise.all([
-        api.get('/playlists').catch(() => ({ data: [] })),
-        api.get(`/profile/${user.id}`).catch(() => ({ data: { favorites: [] } })),
-        api.get(`/pre-saves/${releaseId}`).catch(() => ({ data: { saved: false } })),
-      ]);
+      setReleaseInfo({
+        ...data,
+        release: {
+          ...data.release,
+          featured_artists: Array.isArray(data.release.featured_artists) ? data.release.featured_artists : [],
+        },
+      });
 
-      setPlaylists(playlistsRes.data || []);
-      setSelectedPlaylistId((playlistsRes.data || [])[0]?.id || '');
-      setFavoriteTrackIds((profileRes.data?.favorites || []).map((item) => item.track_id));
-      setPreSaved(Boolean(preSaveRes.data?.saved));
+      if (user) {
+        const [playlistsRes, profileRes, preSaveRes] = await Promise.all([
+          api.get('/playlists').catch(() => ({ data: [] })),
+          api.get(`/profile/${user.id}`).catch(() => ({ data: { favorites: [] } })),
+          api.get(`/pre-saves/${releaseId}`).catch(() => ({ data: { saved: false } })),
+        ]);
+        if (!isCurrent()) return;
+
+        const playlistsData = Array.isArray(playlistsRes.data) ? playlistsRes.data : [];
+        const favoriteData = Array.isArray(profileRes.data?.favorites) ? profileRes.data.favorites : [];
+        setPlaylists(playlistsData);
+        setSelectedPlaylistId(playlistsData[0]?.id || '');
+        setFavoriteTrackIds(favoriteData.map((item) => item.track_id));
+        setPreSaved(Boolean(preSaveRes.data?.saved));
+      }
+    } catch (error) {
+      console.error('Falha ao carregar o álbum.', error);
+      if (isCurrent()) {
+        setReleaseInfo(null);
+        setReleaseLoadError(error.response?.data?.error || error.message || 'Não foi possível carregar este álbum.');
+      }
+    } finally {
+      if (isCurrent()) setIsLoadingRelease(false);
     }
   };
 
   useEffect(() => {
-    load();
-  }, [releaseId, user]);
+    let active = true;
+    setReleaseInfo(null);
+    void load(() => active);
+    return () => { active = false; };
+  }, [releaseId, user?.id]);
 
   useEffect(() => {
     if (!selectedPlaylistId) {
@@ -4190,7 +4307,13 @@ function ReleaseDetailPage() {
     }) : current);
   };
 
-  if (!releaseInfo) return <div className="loading-panel">Carregando lançamento…</div>;
+  if (!releaseInfo) {
+    return (
+      <div className="loading-panel" role={releaseLoadError ? 'alert' : 'status'}>
+        {releaseLoadError || (isLoadingRelease ? 'Carregando álbum…' : 'Não foi possível carregar este álbum.')}
+      </div>
+    );
+  }
 
   const { release, tracks, reviews } = releaseInfo;
   const canWrite = isAccountApproved(user);
@@ -4214,7 +4337,7 @@ function ReleaseDetailPage() {
     const options = event.currentTarget;
     const menu = options.querySelector('.track-options-popover');
     if (!menu) return;
-    if (!options.open || window.innerWidth > 760) {
+    if (!options.open) {
       ['top', 'bottom', 'left', 'right', 'max-height', 'max-width'].forEach((property) => {
         menu.style.removeProperty(property);
       });
@@ -4224,7 +4347,7 @@ function ReleaseDetailPage() {
     const viewportHeight = window.visualViewport?.height || window.innerHeight;
     const viewportWidth = window.visualViewport?.width || window.innerWidth;
     menu.style.maxHeight = `${Math.max(0, viewportHeight - 24)}px`;
-    menu.style.maxWidth = `${Math.max(0, Math.min(240, viewportWidth - 24))}px`;
+    menu.style.maxWidth = `${Math.max(0, Math.min(280, viewportWidth - 24))}px`;
     requestAnimationFrame(() => {
       if (!options.open) return;
       const summary = options.querySelector('summary');
@@ -4240,7 +4363,8 @@ function ReleaseDetailPage() {
       const maxTop = Math.max(12, viewportHeight - menuRect.height - 12);
       const viewportTop = Math.min(Math.max(12, desiredTop), maxTop);
       const maxLeft = Math.max(12, viewportWidth - menuRect.width - 12);
-      const viewportLeft = Math.min(Math.max(12, anchorRect.left), maxLeft);
+      const desiredLeft = anchorRect.right - menuRect.width;
+      const viewportLeft = Math.min(Math.max(12, desiredLeft), maxLeft);
 
       menu.style.top = `${viewportTop - optionsRect.top}px`;
       menu.style.bottom = 'auto';
@@ -4337,7 +4461,12 @@ function ReleaseDetailPage() {
               </button>
             )}
             {canWrite && (
-              <button className="track-link-btn" type="button" onClick={() => navigate(`/chat?release=${release.id}`)}>
+              <button
+                className="track-link-btn share-action-btn"
+                type="button"
+                aria-label="Compartilhar lançamento no chat"
+                onClick={() => navigate(`/chat?release=${release.id}`)}
+              >
                 <ShareActionIcon />
               </button>
             )}
@@ -4354,7 +4483,7 @@ function ReleaseDetailPage() {
             {user?.role === 'ADMIN' && (
               <button
                 type="button"
-                className="danger-btn compact-btn"
+                className="secondary-btn"
                 onClick={deleteRelease}
                 disabled={isDeletingRelease}
                 aria-label={`Excluir ${release.title}`}
