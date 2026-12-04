@@ -13935,6 +13935,120 @@ summary:active {
   .topbar { transition: none; }
 }
 
+.install-app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--control-border));
+  border-radius: 999px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--primary) 12%, var(--control-background));
+  font-size: 0.78rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.install-app-button svg {
+  width: 18px;
+  height: 18px;
+}
+
+.install-help-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(3, 8, 12, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.install-help-modal {
+  position: relative;
+  width: min(100%, 430px);
+  padding: 28px;
+  border: 1px solid var(--panel-border);
+  border-radius: 26px;
+  background: var(--panel-background);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.install-help-modal h2 {
+  margin: 4px 38px 16px 0;
+  font-size: 1.45rem;
+  line-height: 1.2;
+}
+
+.install-help-modal ol {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--muted);
+}
+
+.install-help-modal li strong {
+  color: var(--text);
+}
+
+.install-help-eyebrow {
+  color: var(--primary);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.install-help-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  font-size: 1.35rem;
+}
+
+.install-help-done {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 22px;
+  border-color: transparent;
+  border-radius: 14px;
+  color: #10151a;
+  background: var(--primary);
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .install-app-button {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0;
+  }
+
+  .install-app-button span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .install-help-modal {
+    padding: 24px 20px;
+  }
+}
+
 
 /* Navigation must remain the top interactive layer above the floating player. */
 @media (max-width: 700px) {

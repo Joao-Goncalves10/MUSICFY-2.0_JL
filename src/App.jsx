@@ -959,6 +959,114 @@ function Sidebar() {
   );
 }
 
+function InstallAppButton() {
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(() => (
+    window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true
+  ));
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [helpMessage, setHelpMessage] = useState('');
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isAndroid = /Android/i.test(navigator.userAgent);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (event) => {
+      event.preventDefault();
+      setInstallPrompt(event);
+    };
+    const handleAppInstalled = () => {
+      setIsInstalled(true);
+      setInstallPrompt(null);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isHelpOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setIsHelpOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isHelpOpen]);
+
+  const handleInstall = async () => {
+    if (!installPrompt) {
+      setIsHelpOpen(true);
+      return;
+    }
+
+    const prompt = installPrompt;
+    setInstallPrompt(null);
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice.outcome === 'accepted') {
+        setIsInstalled(true);
+      } else {
+        setIsHelpOpen(true);
+      }
+    } catch (error) {
+      console.error('Não foi possível abrir a instalação do app.', error);
+      setHelpMessage('Não foi possível abrir a instalação automática. Use as instruções abaixo para adicionar o site à tela inicial.');
+      setIsHelpOpen(true);
+    }
+  };
+
+  if (isInstalled) return null;
+
+  return (
+    <>
+      <button type="button" className="install-app-button" onClick={handleInstall} aria-label="Adicionar AeroMusic à tela inicial" title="Adicionar AeroMusic à tela inicial">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="5" y="3" width="14" height="18" rx="2.5" />
+          <path d="M12 7v7m-3-3 3 3 3-3M10 18h4" />
+        </svg>
+        <span>Instalar</span>
+      </button>
+      {isHelpOpen && createPortal(
+        <div className="install-help-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setIsHelpOpen(false);
+        }}>
+          <section className="install-help-modal" role="dialog" aria-modal="true" aria-labelledby="install-help-title">
+            <button type="button" className="install-help-close" aria-label="Fechar instruções" onClick={() => setIsHelpOpen(false)}>×</button>
+            <span className="install-help-eyebrow">AeroMusic no seu celular</span>
+            <h2 id="install-help-title">Adicionar à tela inicial</h2>
+            {helpMessage && <p role="status">{helpMessage}</p>}
+            {isIOS ? (
+              <ol>
+                <li>Toque no botão <strong>Compartilhar</strong> do Safari.</li>
+                <li>Escolha <strong>Adicionar à Tela de Início</strong>.</li>
+                <li>Toque em <strong>Adicionar</strong> para concluir.</li>
+              </ol>
+            ) : isAndroid ? (
+              <ol>
+                <li>Abra o menu do navegador (⋮).</li>
+                <li>Toque em <strong>Instalar app</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+                <li>Confirme para criar o atalho do AeroMusic.</li>
+              </ol>
+            ) : (
+              <ol>
+                <li>Abra o menu do navegador.</li>
+                <li>Escolha <strong>Instalar AeroMusic</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+              </ol>
+            )}
+            <button type="button" className="install-help-done" onClick={() => setIsHelpOpen(false)}>Entendi</button>
+          </section>
+        </div>,
+        document.body
+      )}
+    </>
+  );
+}
+
 function Navbar({ theme, onToggleTheme }) {
   const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
@@ -1037,6 +1145,7 @@ function Navbar({ theme, onToggleTheme }) {
       )}
 
       <div className="topbar-account">
+        <InstallAppButton />
         <button
           type="button"
           className="theme-toggle"
