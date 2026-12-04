@@ -13935,27 +13935,6 @@ summary:active {
   .topbar { transition: none; }
 }
 
-.install-app-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 0 12px;
-  border-color: color-mix(in srgb, var(--primary) 36%, var(--control-border));
-  border-radius: 999px;
-  color: var(--text);
-  background: color-mix(in srgb, var(--primary) 12%, var(--control-background));
-  font-size: 0.78rem;
-  font-weight: 750;
-  white-space: nowrap;
-}
-
-.install-app-button svg {
-  width: 18px;
-  height: 18px;
-}
-
 .install-help-backdrop {
   position: fixed;
   inset: 0;
@@ -14027,23 +14006,6 @@ summary:active {
 }
 
 @media (max-width: 600px) {
-  .install-app-button {
-    width: 36px;
-    min-width: 36px;
-    height: 36px;
-    min-height: 36px;
-    padding: 0;
-  }
-
-  .install-app-button span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-  }
-
   .install-help-modal {
     padding: 24px 20px;
   }

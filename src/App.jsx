@@ -1024,12 +1024,11 @@ function InstallAppButton() {
 
   return (
     <>
-      <button type="button" className="install-app-button" onClick={handleInstall} aria-label="Adicionar AeroMusic à tela inicial" title="Adicionar AeroMusic à tela inicial">
+      <button type="button" className="theme-toggle" onClick={handleInstall} aria-label="Adicionar AeroMusic à tela inicial" title="Adicionar AeroMusic à tela inicial">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <rect x="5" y="3" width="14" height="18" rx="2.5" />
           <path d="M12 7v7m-3-3 3 3 3-3M10 18h4" />
         </svg>
-        <span>Instalar</span>
       </button>
       {isHelpOpen && createPortal(
         <div className="install-help-backdrop" onMouseDown={(event) => {
