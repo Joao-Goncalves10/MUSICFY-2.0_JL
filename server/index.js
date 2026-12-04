@@ -2392,12 +2392,12 @@ app.get('/api/messages/conversations', requireAuth, async (req, res) => {
       ) AS unread_count
     FROM message_group_members member
     JOIN message_groups g ON g.id = member.group_id
-    LEFT JOIN group_messages m ON m.id = (
-      SELECT latest.id FROM group_messages latest
-      WHERE latest.group_id = g.id
-      ORDER BY latest.id DESC
-      LIMIT 1
-    )
+    LEFT JOIN (
+      SELECT group_id, MAX(id) AS latest_message_id
+      FROM group_messages
+      GROUP BY group_id
+    ) latest ON latest.group_id = g.id
+    LEFT JOIN group_messages m ON m.id = latest.latest_message_id
     LEFT JOIN users sender ON sender.id = m.sender_id
     WHERE member.user_id = ?
     ORDER BY m.id DESC, g.id DESC
