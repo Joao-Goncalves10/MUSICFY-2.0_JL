@@ -2541,7 +2541,7 @@ function ReviewComments({ review, user }) {
     <>
       <button
         type="button"
-        className="review-comments-toggle"
+        className={`review-comments-toggle${isOpen ? ' is-open' : ''}`}
         aria-expanded={isOpen}
         aria-controls={commentsId}
         onClick={() => setIsOpen((current) => !current)}
@@ -2585,8 +2585,8 @@ function ReviewComments({ review, user }) {
                       <time dateTime={getDateTimeAttribute(comment.created_at)}>{formatDateTime(comment.created_at)}</time>
                     </header>
                     <p>{comment.comment_text}</p>
-                    <ReviewCommentLikeButton comment={comment} user={user} />
                   </div>
+                  <ReviewCommentLikeButton comment={comment} user={user} />
                 </article>
               ))}
             </div>
@@ -6228,8 +6228,9 @@ function PlaylistPage() {
                     onClick={() => void removeCollaborator(person)}
                     disabled={removingCollaboratorId === Number(person.user_id)}
                     aria-label={`Remover @${person.username} da playlist`}
+                    title={`Remover @${person.username} da playlist`}
                   >
-                    {removingCollaboratorId === Number(person.user_id) ? 'Removendo…' : 'Remover'}
+                    {removingCollaboratorId === Number(person.user_id) ? '…' : '×'}
                   </button>
                 )}
               </div>
@@ -6247,8 +6248,9 @@ function PlaylistPage() {
                       onClick={() => void removeCollaborator(person)}
                       disabled={removingCollaboratorId === Number(person.user_id)}
                       aria-label={`Cancelar convite para @${person.username}`}
+                      title={`Cancelar convite para @${person.username}`}
                     >
-                      {removingCollaboratorId === Number(person.user_id) ? 'Cancelando…' : 'Cancelar'}
+                      {removingCollaboratorId === Number(person.user_id) ? '…' : '×'}
                     </button>
                   </span>
                 ))}
