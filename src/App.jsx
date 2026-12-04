@@ -1209,8 +1209,12 @@ function NotificationCenter() {
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isMarkingAllAsRead, setIsMarkingAllAsRead] = useState(false);
+  const [notificationFilter, setNotificationFilter] = useState('all');
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (showLoading = false) => {
+    if (showLoading) setIsLoading(true);
     try {
       const response = await api.get('/notifications');
       setNotifications(response.data.notifications || []);
@@ -1222,14 +1226,25 @@ function NotificationCenter() {
     } catch (requestError) {
       console.error(requestError);
       setError(requestError.response?.data?.error || 'Não foi possível carregar as notificações.');
+    } finally {
+      if (showLoading) setIsLoading(false);
     }
   }, [updateUser]);
 
   useEffect(() => {
     if (!user) return undefined;
-    void loadNotifications();
-    const timer = window.setInterval(() => { void loadNotifications(); }, 60000);
-    return () => window.clearInterval(timer);
+    void loadNotifications(true);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadNotifications();
+    }, 60000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void loadNotifications();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, [user?.id, loadNotifications]);
 
   useEffect(() => {
@@ -1249,6 +1264,8 @@ function NotificationCenter() {
   }, [isOpen]);
 
   const markAllAsRead = async () => {
+    if (isMarkingAllAsRead || unreadCount === 0) return;
+    setIsMarkingAllAsRead(true);
     try {
       await api.post('/notifications/read-all');
       setNotifications((current) => current.map((notification) => ({ ...notification, read_status: 1 })));
@@ -1256,6 +1273,8 @@ function NotificationCenter() {
       setError('');
     } catch (requestError) {
       setError(requestError.response?.data?.error || 'Não foi possível marcar as notificações como lidas.');
+    } finally {
+      setIsMarkingAllAsRead(false);
     }
   };
 
@@ -1267,6 +1286,7 @@ function NotificationCenter() {
           item.id === notification.id ? { ...item, read_status: 1 } : item
         )));
         setUnreadCount((count) => Math.max(0, count - 1));
+        setError('');
       } catch (requestError) {
         setError(requestError.response?.data?.error || 'Não foi possível atualizar esta notificação.');
         return;
@@ -1300,6 +1320,10 @@ function NotificationCenter() {
     }
   };
 
+  const visibleNotifications = notificationFilter === 'unread'
+    ? notifications.filter((notification) => !notification.read_status)
+    : notifications;
+
   const getNotificationIcon = (type) => {
     if (type === 'USER_FOLLOW') return '♙';
     if (type === 'REVIEW_LIKE') return '♥';
@@ -1332,22 +1356,42 @@ function NotificationCenter() {
       </button>
 
       {isOpen && (
-        <section className="notification-popover" id="notification-popover" aria-label="Notificações">
+        <section className="notification-popover" id="notification-popover" aria-label="Notificações" aria-busy={isLoading}>
           <header className="notification-popover-header">
             <div>
               <strong>Notificações</strong>
               <small>{unreadCount ? `${unreadCount} não lida${unreadCount === 1 ? '' : 's'}` : 'Tudo em dia'}</small>
             </div>
-            {unreadCount > 0 && (
-              <button type="button" className="notification-mark-all" onClick={markAllAsRead}>
-                Marcar todas como lidas
+            <div className="notification-header-actions">
+              <button type="button" className="notification-refresh" onClick={() => void loadNotifications(true)} aria-label="Atualizar notificações" title="Atualizar" disabled={isLoading}>
+                ↻
               </button>
-            )}
+              {unreadCount > 0 && (
+                <button type="button" className="notification-mark-all" onClick={markAllAsRead} disabled={isMarkingAllAsRead}>
+                  {isMarkingAllAsRead ? 'Salvando…' : 'Marcar todas como lidas'}
+                </button>
+              )}
+            </div>
           </header>
-          {error && <p className="notification-error" role="alert">{error}</p>}
-          {notifications.length ? (
+          <div className="notification-filters" role="group" aria-label="Filtrar notificações">
+            <button type="button" aria-pressed={notificationFilter === 'all'} className={notificationFilter === 'all' ? 'is-selected' : ''} onClick={() => setNotificationFilter('all')}>
+              Todas
+            </button>
+            <button type="button" aria-pressed={notificationFilter === 'unread'} className={notificationFilter === 'unread' ? 'is-selected' : ''} onClick={() => setNotificationFilter('unread')}>
+              Não lidas{unreadCount > 0 ? ` · ${unreadCount}` : ''}
+            </button>
+          </div>
+          {error && (
+            <div className="notification-error" role="alert">
+              <span>{error}</span>
+              <button type="button" onClick={() => void loadNotifications(true)}>Tentar novamente</button>
+            </div>
+          )}
+          {isLoading && !notifications.length ? (
+            <p className="notification-empty" role="status">Carregando notificações…</p>
+          ) : visibleNotifications.length ? (
             <div className="notification-list">
-              {notifications.map((notification) => (
+              {visibleNotifications.map((notification) => (
                 <article
                   key={notification.id}
                   className={`notification-item${notification.read_status ? '' : ' is-unread'}`}
@@ -1375,15 +1419,19 @@ function NotificationCenter() {
                   </button>
                   {notification.type === 'PLAYLIST_INVITE' && notification.playlist_invite_status === 'PENDING' && (
                     <div className="notification-invite-actions">
-                      <button type="button" className="notification-invite-accept" onClick={() => void respondToPlaylistInvite(notification, 'accept')}>Sim</button>
-                      <button type="button" className="notification-invite-decline" onClick={() => void respondToPlaylistInvite(notification, 'decline')}>Não</button>
+                      <button type="button" className="notification-invite-accept" onClick={() => void respondToPlaylistInvite(notification, 'accept')}>Aceitar</button>
+                      <button type="button" className="notification-invite-decline" onClick={() => void respondToPlaylistInvite(notification, 'decline')}>Recusar</button>
                     </div>
                   )}
                 </article>
               ))}
             </div>
           ) : !error ? (
-            <p className="notification-empty">Você ainda não tem notificações.</p>
+            <p className="notification-empty">
+              {notificationFilter === 'unread'
+                ? 'Você leu todas as notificações.'
+                : 'Você ainda não tem notificações.'}
+            </p>
           ) : null}
         </section>
       )}
@@ -3219,9 +3267,20 @@ function ChatPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [conversations, setConversations] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [contactSearch, setContactSearch] = useState('');
   const [contactResults, setContactResults] = useState([]);
+  const [isSearchingContacts, setIsSearchingContacts] = useState(false);
   const [activeContact, setActiveContact] = useState(null);
+  const [activeGroupDetails, setActiveGroupDetails] = useState(null);
+  const [isCreateGroupOpen, setIsCreateGroupOpen] = useState(false);
+  const [groupNameDraft, setGroupNameDraft] = useState('');
+  const [groupMemberSearch, setGroupMemberSearch] = useState('');
+  const [groupMemberResults, setGroupMemberResults] = useState([]);
+  const [selectedGroupMembers, setSelectedGroupMembers] = useState([]);
+  const [groupCreateError, setGroupCreateError] = useState('');
+  const [isSearchingGroupMembers, setIsSearchingGroupMembers] = useState(false);
+  const [isCreatingGroup, setIsCreatingGroup] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [attachment, setAttachment] = useState(null);
@@ -3237,15 +3296,32 @@ function ChatPage() {
   const [isSending, setIsSending] = useState(false);
   const messageListRef = useRef(null);
   const shouldStickToBottom = useRef(true);
-  const activeUserId = searchParams.get('with') || '';
+  const messagesRef = useRef([]);
+  const [newMessageCount, setNewMessageCount] = useState(0);
+  const activeGroupId = searchParams.get('group') || '';
+  const activeUserId = activeGroupId ? '' : searchParams.get('with') || '';
   const shareReviewId = searchParams.get('review') || '';
   const shareReleaseId = searchParams.get('release') || '';
   const shareTrackId = searchParams.get('track') || '';
   const canSendMessages = isAccountApproved(user);
 
+  const updateLoadedMessages = useCallback((nextMessages) => {
+    const previousMessageIds = new Set(messagesRef.current.map((message) => String(message.id)));
+    const incomingCount = nextMessages.filter((message) => (
+      !previousMessageIds.has(String(message.id))
+      && Number(message.sender_id) !== Number(user.id)
+    )).length;
+    if (!shouldStickToBottom.current && incomingCount) {
+      setNewMessageCount((count) => count + incomingCount);
+    }
+    messagesRef.current = nextMessages;
+    setMessages(nextMessages);
+  }, [user.id]);
+
   const refreshConversations = useCallback(async () => {
     const response = await api.get('/messages/conversations');
     setConversations(response.data.conversations || []);
+    setGroups(response.data.groups || []);
     setInboxError('');
   }, []);
 
@@ -3256,6 +3332,7 @@ function ChatPage() {
         const response = await api.get('/messages/conversations');
         if (active) {
           setConversations(response.data.conversations || []);
+          setGroups(response.data.groups || []);
           setInboxError('');
         }
       } catch (error) {
@@ -3279,11 +3356,13 @@ function ChatPage() {
     const query = contactSearch.trim();
     if (query.length < 2) {
       setContactResults([]);
+      setIsSearchingContacts(false);
       return undefined;
     }
 
     let active = true;
     const timer = window.setTimeout(async () => {
+      setIsSearchingContacts(true);
       try {
         const response = await api.get('/users', { params: { q: query } });
         if (active) setContactResults(response.data || []);
@@ -3292,6 +3371,8 @@ function ChatPage() {
           setContactResults([]);
           setInboxError(error.response?.data?.error || 'Não foi possível buscar pessoas.');
         }
+      } finally {
+        if (active) setIsSearchingContacts(false);
       }
     }, 250);
     return () => {
@@ -3299,6 +3380,47 @@ function ChatPage() {
       window.clearTimeout(timer);
     };
   }, [contactSearch]);
+
+  useEffect(() => {
+    const query = groupMemberSearch.trim();
+    if (!isCreateGroupOpen || query.length < 2) {
+      setGroupMemberResults([]);
+      setIsSearchingGroupMembers(false);
+      return undefined;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setIsSearchingGroupMembers(true);
+      try {
+        const response = await api.get('/users', { params: { q: query } });
+        if (active) {
+          setGroupMemberResults(response.data || []);
+          setGroupCreateError('');
+        }
+      } catch (error) {
+        if (active) {
+          setGroupMemberResults([]);
+          setGroupCreateError(error.response?.data?.error || 'Não foi possível buscar pessoas.');
+        }
+      } finally {
+        if (active) setIsSearchingGroupMembers(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [groupMemberSearch, isCreateGroupOpen]);
+
+  useEffect(() => {
+    if (!isCreateGroupOpen) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setIsCreateGroupOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isCreateGroupOpen]);
 
   useEffect(() => {
     if (!activeUserId) {
@@ -3325,8 +3447,11 @@ function ChatPage() {
   }, [activeUserId, conversations, contactResults]);
 
   useEffect(() => {
-    if (!activeUserId) {
+    if (!activeUserId && !activeGroupId) {
+      messagesRef.current = [];
       setMessages([]);
+      setNewMessageCount(0);
+      setActiveGroupDetails(null);
       setIsLoadingMessages(false);
       return undefined;
     }
@@ -3335,9 +3460,14 @@ function ChatPage() {
     setThreadError('');
     const loadMessages = async () => {
       try {
-        const response = await api.get(`/messages/${activeUserId}`);
+        const response = await api.get(activeGroupId
+          ? `/messages/groups/${activeGroupId}/messages`
+          : `/messages/${activeUserId}`);
         if (!active) return;
-        setMessages(response.data.messages || []);
+        updateLoadedMessages(response.data.messages || []);
+        if (activeGroupId) {
+          setActiveGroupDetails({ ...response.data.group, members: response.data.members || [] });
+        }
         setThreadError('');
       } catch (error) {
         if (active) setThreadError(error.response?.data?.error || 'Não foi possível carregar as mensagens.');
@@ -3346,7 +3476,11 @@ function ChatPage() {
       }
     };
 
+    messagesRef.current = [];
     setMessages([]);
+    setNewMessageCount(0);
+    shouldStickToBottom.current = true;
+    setActiveGroupDetails(null);
     setIsLoadingMessages(true);
     void loadMessages();
     const timer = window.setInterval(() => {
@@ -3356,7 +3490,7 @@ function ChatPage() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [activeUserId]);
+  }, [activeUserId, activeGroupId, updateLoadedMessages]);
 
   useEffect(() => {
     if (!shareReviewId) {
@@ -3412,19 +3546,95 @@ function ChatPage() {
   }, [messages]);
 
   const selectContact = (contact) => {
+    shouldStickToBottom.current = true;
+    setNewMessageCount(0);
     setActiveContact(contact);
     setContactSearch('');
     setContactResults([]);
     setThreadError('');
     const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('group');
     nextParams.set('with', String(contact.id));
+    setSearchParams(nextParams);
+  };
+
+  const selectGroup = (group) => {
+    shouldStickToBottom.current = true;
+    setNewMessageCount(0);
+    setContactSearch('');
+    setContactResults([]);
+    setThreadError('');
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('with');
+    nextParams.set('group', String(group.id));
     setSearchParams(nextParams);
   };
 
   const closeConversation = () => {
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete('with');
+    nextParams.delete('group');
     setSearchParams(nextParams);
+  };
+
+  const toggleGroupMember = (member) => {
+    const alreadySelected = selectedGroupMembers.some((selected) => String(selected.id) === String(member.id));
+    if (alreadySelected) {
+      setSelectedGroupMembers((current) => current.filter((selected) => String(selected.id) !== String(member.id)));
+      setGroupCreateError('');
+      return;
+    }
+    if (selectedGroupMembers.length >= 30) {
+      setGroupCreateError('Um grupo pode ter até 30 pessoas além de você.');
+      return;
+    }
+    setSelectedGroupMembers((current) => [...current, member]);
+    setGroupCreateError('');
+  };
+
+  const createGroup = async (event) => {
+    event.preventDefault();
+    const name = groupNameDraft.trim();
+    if (!name) {
+      setGroupCreateError('Digite um nome para o grupo.');
+      return;
+    }
+    if (!selectedGroupMembers.length) {
+      setGroupCreateError('Selecione pelo menos uma pessoa para criar o grupo.');
+      return;
+    }
+    if (!canSendMessages || isCreatingGroup) return;
+
+    setIsCreatingGroup(true);
+    setGroupCreateError('');
+    let createdGroup;
+    try {
+      const response = await api.post('/messages/groups', {
+        name,
+        member_ids: selectedGroupMembers.map((member) => member.id),
+      });
+      createdGroup = response.data.group;
+    } catch (error) {
+      setGroupCreateError(error.response?.data?.error || 'Não foi possível criar o grupo.');
+      setIsCreatingGroup(false);
+      return;
+    }
+
+    setIsCreatingGroup(false);
+    setGroups((current) => [createdGroup, ...current.filter((group) => String(group.id) !== String(createdGroup.id))]);
+    setIsCreateGroupOpen(false);
+    setGroupNameDraft('');
+    setGroupMemberSearch('');
+    setSelectedGroupMembers([]);
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('with');
+    nextParams.set('group', String(createdGroup.id));
+    setSearchParams(nextParams);
+    try {
+      await refreshConversations();
+    } catch (error) {
+      setInboxError(error.response?.data?.error || 'O grupo foi criado, mas não foi possível atualizar a lista.');
+    }
   };
 
   const removeSharedReview = () => {
@@ -3462,13 +3672,15 @@ function ChatPage() {
   const sendMessage = async (event) => {
     event.preventDefault();
     const body = draft.trim();
-    if (!activeUserId || (!body && !attachment && !sharedReview && !sharedMusic) || !canSendMessages || isSending) return;
+    if ((!activeUserId && !activeGroupId) || (!body && !attachment && !sharedReview && !sharedMusic) || !canSendMessages || isSending) return;
 
     setIsSending(true);
     setThreadError('');
     try {
       const imageUrl = attachment ? await uploadImage(attachment.file) : null;
-      await api.post(`/messages/${activeUserId}`, {
+      await api.post(activeGroupId
+        ? `/messages/groups/${activeGroupId}/messages`
+        : `/messages/${activeUserId}`, {
         body,
         image_url: imageUrl,
         review_id: sharedReview?.id || null,
@@ -3488,22 +3700,39 @@ function ChatPage() {
     setIsSending(false);
 
     try {
-      const [messageResponse] = await Promise.all([
-        api.get(`/messages/${activeUserId}`),
-        refreshConversations(),
-      ]);
-      if (String(searchParams.get('with')) === String(activeUserId)) {
-        setMessages(messageResponse.data.messages || []);
+      const messageResponse = await api.get(activeGroupId
+        ? `/messages/groups/${activeGroupId}/messages`
+        : `/messages/${activeUserId}`);
+      if (activeGroupId && String(searchParams.get('group')) === String(activeGroupId)) {
+        setActiveGroupDetails({ ...messageResponse.data.group, members: messageResponse.data.members || [] });
+        updateLoadedMessages(messageResponse.data.messages || []);
+      } else if (activeUserId && String(searchParams.get('with')) === String(activeUserId)) {
+        updateLoadedMessages(messageResponse.data.messages || []);
       }
       setThreadError('');
     } catch (error) {
       setThreadError(error.response?.data?.error || 'A mensagem foi enviada, mas não foi possível atualizar a conversa.');
+      return;
+    }
+
+    try {
+      await refreshConversations();
+    } catch (error) {
+      setInboxError(error.response?.data?.error || 'A mensagem foi enviada, mas não foi possível atualizar a lista de conversas.');
     }
   };
 
-  const selectedContact = activeContact
+  const selectedContact = activeGroupId ? null : (
+    (String(activeContact?.id) === String(activeUserId) ? activeContact : null)
     || conversations.find((contact) => String(contact.id) === String(activeUserId))
-    || contactResults.find((contact) => String(contact.id) === String(activeUserId));
+    || contactResults.find((contact) => String(contact.id) === String(activeUserId))
+  );
+  const selectedGroup = activeGroupId
+    ? (String(activeGroupDetails?.id) === String(activeGroupId)
+      ? activeGroupDetails
+      : groups.find((group) => String(group.id) === String(activeGroupId)))
+    : null;
+  const hasActiveThread = Boolean(selectedContact || selectedGroup);
 
   return (
     <div className="content-stack chat-page">
@@ -3515,11 +3744,39 @@ function ChatPage() {
         <Link to="/social" className="secondary-btn">Encontrar pessoas</Link>
       </header>
 
-      <section className={`chat-shell glass-panel${selectedContact ? ' has-active-thread' : ''}`} aria-label="Chat privado">
+      <section className={`chat-shell glass-panel${hasActiveThread ? ' has-active-thread' : ''}`} aria-label="Mensagens">
         <aside className="chat-inbox">
           <div className="chat-inbox-heading">
-            <h2>Conversas</h2>
-            <span aria-label={`${conversations.length} conversas`}>{conversations.length}</span>
+            <div className="chat-inbox-title">
+              <h2>Conversas</h2>
+              <span aria-label={`${conversations.length + groups.length} conversas`}>{conversations.length + groups.length}</span>
+            </div>
+            <div className="chat-inbox-actions">
+              <button
+                type="button"
+                className="chat-inbox-refresh"
+                onClick={() => void refreshConversations().catch((error) => setInboxError(error.response?.data?.error || 'Não foi possível atualizar as conversas.'))}
+                aria-label="Atualizar conversas"
+                title="Atualizar"
+              >
+                ↻
+              </button>
+              <button
+                type="button"
+                className="chat-create-group-button"
+                onClick={() => {
+                  setGroupNameDraft('');
+                  setGroupMemberSearch('');
+                  setSelectedGroupMembers([]);
+                  setGroupCreateError('');
+                  setIsCreateGroupOpen(true);
+                }}
+                disabled={!canSendMessages}
+                title={!canSendMessages ? 'Sua conta ainda não pode criar grupos' : 'Criar um grupo'}
+              >
+                + Grupo
+              </button>
+            </div>
           </div>
           <label className="chat-contact-search">
             <span className="sr-only">Buscar pessoas para conversar</span>
@@ -3531,10 +3788,19 @@ function ChatPage() {
               maxLength={100}
             />
           </label>
-          {inboxError && <p className="chat-inline-error" role="alert">{inboxError}</p>}
+          {inboxError && (
+            <p className="chat-inline-error" role="alert">
+              {inboxError}
+              <button type="button" onClick={() => void refreshConversations().catch((error) => setInboxError(error.response?.data?.error || 'Não foi possível atualizar as conversas.'))}>
+                Tentar novamente
+              </button>
+            </p>
+          )}
           <div className="chat-contact-list">
             {contactSearch.trim().length >= 2 ? (
-              contactResults.length ? contactResults.map((contact) => (
+              isSearchingContacts ? (
+                <p className="chat-inbox-empty" role="status">Buscando pessoas…</p>
+              ) : contactResults.length ? contactResults.map((contact) => (
                 <button
                   type="button"
                   key={contact.id}
@@ -3554,49 +3820,98 @@ function ChatPage() {
               )
             ) : isLoadingInbox ? (
               <p className="chat-inbox-empty">Carregando conversas…</p>
-            ) : conversations.length ? conversations.map((contact) => {
-              const lastMessagePreview = contact.last_message_body
-                || (contact.last_message_image_id ? 'Imagem ou GIF' : '')
-                || (contact.last_message_review_id ? 'Resenha compartilhada' : 'Nova conversa');
-              return (
-                <button
-                  type="button"
-                  key={contact.id}
-                  className={`chat-contact-option${String(activeUserId) === String(contact.id) ? ' is-active' : ''}`}
-                  onClick={() => selectContact(contact)}
-                >
-                  <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
-                  <span>
-                    <strong>{contact.full_name || contact.username}</strong>
-                    <small>
-                      {Number(contact.last_message_is_mine) ? 'Você: ' : ''}
-                      {lastMessagePreview}
-                    </small>
-                  </span>
-                  {Number(contact.unread_count) > 0 && (
-                    <span className="chat-unread-pill">{Number(contact.unread_count) > 99 ? '99+' : contact.unread_count}</span>
-                  )}
-                </button>
-              );
-            }) : (
-              <p className="chat-inbox-empty">Busque alguém para começar uma conversa.</p>
+            ) : groups.length || conversations.length ? (
+              <>
+                {groups.map((group) => {
+                  const lastMessagePreview = group.last_message_body
+                    || (group.last_message_image_id ? 'Imagem ou GIF' : '')
+                    || (group.last_message_review_id ? 'Resenha compartilhada' : '')
+                    || (group.last_message_release_id || group.last_message_track_id ? 'Música compartilhada' : 'Inicie a conversa');
+                  const messageAuthor = Number(group.last_message_is_mine)
+                    ? 'Você: '
+                    : group.last_message_sender_name ? `${group.last_message_sender_name}: ` : '';
+                  return (
+                    <button
+                      type="button"
+                      key={`group-${group.id}`}
+                      className={`chat-contact-option${String(activeGroupId) === String(group.id) ? ' is-active' : ''}`}
+                      onClick={() => selectGroup(group)}
+                    >
+                      <span className="chat-group-avatar" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-7v6m-3-3h6" />
+                        </svg>
+                      </span>
+                      <span>
+                        <strong>{group.name}</strong>
+                        <small>{messageAuthor}{lastMessagePreview}</small>
+                      </span>
+                      {Number(group.unread_count) > 0 && (
+                        <span className="chat-unread-pill">{Number(group.unread_count) > 99 ? '99+' : group.unread_count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+                {conversations.map((contact) => {
+                  const lastMessagePreview = contact.last_message_body
+                    || (contact.last_message_image_id ? 'Imagem ou GIF' : '')
+                    || (contact.last_message_review_id ? 'Resenha compartilhada' : 'Nova conversa');
+                  return (
+                    <button
+                      type="button"
+                      key={`user-${contact.id}`}
+                      className={`chat-contact-option${String(activeUserId) === String(contact.id) ? ' is-active' : ''}`}
+                      onClick={() => selectContact(contact)}
+                    >
+                      <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                      <span>
+                        <strong>{contact.full_name || contact.username}</strong>
+                        <small>
+                          {Number(contact.last_message_is_mine) ? 'Você: ' : ''}
+                          {lastMessagePreview}
+                        </small>
+                      </span>
+                      {Number(contact.unread_count) > 0 && (
+                        <span className="chat-unread-pill">{Number(contact.unread_count) > 99 ? '99+' : contact.unread_count}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </>
+            ) : (
+              <div className="chat-inbox-empty">
+                <strong>Nenhuma conversa ainda</strong>
+                <span>Busque alguém ou crie um grupo para começar.</span>
+              </div>
             )}
           </div>
         </aside>
 
-        <section className="chat-thread" aria-label={selectedContact ? `Conversa com ${selectedContact.full_name || selectedContact.username}` : 'Conversa'}>
-          {selectedContact ? (
+        <section className="chat-thread" aria-label={selectedGroup ? `Grupo ${selectedGroup.name}` : selectedContact ? `Conversa com ${selectedContact.full_name || selectedContact.username}` : 'Conversa'}>
+          {hasActiveThread ? (
             <>
               <header className="chat-thread-header">
                 <button type="button" className="chat-back-button" onClick={closeConversation} aria-label="Voltar para conversas">
                   ←
                 </button>
-                <img src={selectedContact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                {selectedGroup ? (
+                  <span className="chat-group-avatar is-thread" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8-7v6m-3-3h6" />
+                    </svg>
+                  </span>
+                ) : (
+                  <img src={selectedContact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                )}
                 <span>
-                  <strong>{selectedContact.full_name || selectedContact.username}</strong>
-                  <small>@{selectedContact.username}</small>
+                  <strong>{selectedGroup ? selectedGroup.name : selectedContact.full_name || selectedContact.username}</strong>
+                  <small>
+                    {selectedGroup
+                      ? `${selectedGroup.members?.length || selectedGroup.member_count || 0} participantes`
+                      : `@${selectedContact.username}`}
+                  </small>
                 </span>
-                <Link to={`/profile/${selectedContact.id}`} className="chat-profile-link">Perfil</Link>
+                {!selectedGroup && <Link to={`/profile/${selectedContact.id}`} className="chat-profile-link">Perfil</Link>}
               </header>
 
               <div
@@ -3605,6 +3920,7 @@ function ChatPage() {
                 onScroll={(event) => {
                   const element = event.currentTarget;
                   shouldStickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120;
+                  if (shouldStickToBottom.current) setNewMessageCount(0);
                 }}
                 aria-live="polite"
               >
@@ -3673,6 +3989,22 @@ function ChatPage() {
                     <p>Compartilhe uma descoberta musical ou mande um oi.</p>
                   </div>
                 )}
+                {newMessageCount > 0 && (
+                    <button
+                      type="button"
+                      className="chat-new-messages"
+                      onClick={() => {
+                        shouldStickToBottom.current = true;
+                        setNewMessageCount(0);
+                        messageListRef.current?.scrollTo({
+                          top: messageListRef.current.scrollHeight,
+                          behavior: 'smooth',
+                        });
+                      }}
+                    >
+                      {newMessageCount} nova{newMessageCount === 1 ? '' : 's'} mensagem{newMessageCount === 1 ? '' : 's'} · Ver
+                    </button>
+                )}
               </div>
 
               {threadError && <p className="chat-thread-error" role="alert">{threadError}</p>}
@@ -3728,7 +4060,13 @@ function ChatPage() {
                   <textarea
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
-                    placeholder="Escreva uma mensagem…"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+                        event.preventDefault();
+                        event.currentTarget.form?.requestSubmit();
+                      }
+                    }}
+                    placeholder="Escreva uma mensagem… (Enter envia, Shift+Enter quebra linha)"
                     maxLength={2000}
                     rows={2}
                     aria-label="Escreva uma mensagem"
@@ -3763,6 +4101,7 @@ function ChatPage() {
             </>
           ) : (
             <div className="chat-welcome">
+              {threadError && <p className="chat-thread-error" role="alert">{threadError}</p>}
               <span className="chat-welcome-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M20.5 11.5a8 8 0 0 1-8 8H6l-3 2v-5.5a8 8 0 1 1 17.5-4.5Z" />
@@ -3775,6 +4114,118 @@ function ChatPage() {
           )}
         </section>
       </section>
+      {isCreateGroupOpen && createPortal(
+        <div className="chat-group-modal-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isCreatingGroup) setIsCreateGroupOpen(false);
+        }}>
+          <form
+            className="chat-group-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="chat-group-modal-title"
+            onSubmit={createGroup}
+          >
+            <header className="chat-group-modal-header">
+              <div>
+                <p className="eyebrow">Mensagens em grupo</p>
+                <h2 id="chat-group-modal-title">Criar grupo</h2>
+              </div>
+              <button
+                type="button"
+                className="chat-group-modal-close"
+                aria-label="Fechar criação de grupo"
+                onClick={() => setIsCreateGroupOpen(false)}
+                disabled={isCreatingGroup}
+              >
+                ×
+              </button>
+            </header>
+            <label className="chat-group-field">
+              <span>Nome do grupo</span>
+              <input
+                value={groupNameDraft}
+                onChange={(event) => setGroupNameDraft(event.target.value)}
+                placeholder="Ex.: Fãs de pop"
+                maxLength={80}
+                required
+                autoFocus
+              />
+            </label>
+            <div className="chat-group-member-heading">
+              <strong>Participantes</strong>
+              <small>{selectedGroupMembers.length}/30 selecionados</small>
+            </div>
+            {selectedGroupMembers.length > 0 && (
+              <div className="chat-group-selected-list" aria-label="Pessoas selecionadas">
+                {selectedGroupMembers.map((member) => (
+                  <span className="chat-group-selected-member" key={member.id}>
+                    <span>{member.full_name || member.username}</span>
+                    <button
+                      type="button"
+                      onClick={() => toggleGroupMember(member)}
+                      aria-label={`Remover ${member.full_name || member.username}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <label className="chat-group-field">
+              <span>Buscar pessoas para adicionar</span>
+              <input
+                type="search"
+                value={groupMemberSearch}
+                onChange={(event) => {
+                  setGroupMemberSearch(event.target.value);
+                  setGroupCreateError('');
+                }}
+                placeholder="Digite um nome ou @usuário"
+                maxLength={100}
+              />
+            </label>
+            <div className="chat-group-search-results" aria-live="polite">
+              {groupMemberSearch.trim().length < 2 ? (
+                <p>Digite pelo menos 2 caracteres para buscar.</p>
+              ) : isSearchingGroupMembers ? (
+                <p role="status">Buscando pessoas…</p>
+              ) : groupMemberResults.length ? (
+                groupMemberResults.map((member) => {
+                  const isSelected = selectedGroupMembers.some((selected) => String(selected.id) === String(member.id));
+                  return (
+                    <button
+                      type="button"
+                      key={member.id}
+                      className={`chat-group-member-option${isSelected ? ' is-selected' : ''}`}
+                      onClick={() => toggleGroupMember(member)}
+                      aria-pressed={isSelected}
+                    >
+                      <img src={member.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                      <span>
+                        <strong>{member.full_name || member.username}</strong>
+                        <small>@{member.username}</small>
+                      </span>
+                      <span className="chat-group-member-check" aria-hidden="true">{isSelected ? '✓' : '+'}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <p>Nenhuma pessoa encontrada.</p>
+              )}
+            </div>
+            {groupCreateError && <p className="chat-group-create-error" role="alert">{groupCreateError}</p>}
+            <footer className="chat-group-modal-actions">
+              <button type="button" className="secondary-btn" onClick={() => setIsCreateGroupOpen(false)} disabled={isCreatingGroup}>
+                Cancelar
+              </button>
+              <button type="submit" className="chat-send-button" disabled={isCreatingGroup || !groupNameDraft.trim() || !selectedGroupMembers.length}>
+                {isCreatingGroup ? 'Criando…' : 'Criar grupo'}
+              </button>
+            </footer>
+          </form>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
