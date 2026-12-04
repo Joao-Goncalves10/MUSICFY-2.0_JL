@@ -2314,13 +2314,22 @@ app.get('/api/reviews/:id/comments', optionalAuth, async (req, res) => {
 
   const comments = await allDb(`
     SELECT rc.id, rc.review_id, rc.user_id, rc.comment_text, rc.created_at,
-      u.username, u.full_name, u.avatar_url
+      u.username, u.full_name, u.avatar_url,
+      COALESCE(comment_likes.like_count, 0) AS like_count,
+      (own_like.id IS NOT NULL) AS liked_by_user
     FROM review_comments rc
     JOIN users u ON u.id = rc.user_id
+    LEFT JOIN (
+      SELECT comment_id, COUNT(*) AS like_count
+      FROM review_comment_likes
+      GROUP BY comment_id
+    ) comment_likes ON comment_likes.comment_id = rc.id
+    LEFT JOIN review_comment_likes own_like
+      ON own_like.comment_id = rc.id AND own_like.user_id = ?
     WHERE rc.review_id = ? AND u.is_suspended = 0 AND u.is_approved = 1
     ORDER BY rc.id DESC
     LIMIT 100
-  `, [reviewId]);
+  `, [req.user?.id || 0, reviewId]);
   return res.json({ comments: comments.reverse() });
 });
 
@@ -2350,13 +2359,67 @@ app.post('/api/reviews/:id/comments', requireAuth, async (req, res) => {
   );
   const comment = await getDb(`
     SELECT rc.id, rc.review_id, rc.user_id, rc.comment_text, rc.created_at,
-      u.username, u.full_name, u.avatar_url
+      u.username, u.full_name, u.avatar_url,
+      0 AS like_count, 0 AS liked_by_user
     FROM review_comments rc
     JOIN users u ON u.id = rc.user_id
     WHERE rc.id = ?
   `, [result.id]);
   if (!comment) return res.status(404).json({ error: 'Review was removed before the comment could be loaded.' });
   return res.status(201).json({ comment });
+});
+
+app.post('/api/review-comments/:id/like', requireAuth, async (req, res) => {
+  const commentId = parsePositiveId(req.params.id);
+  if (!commentId) return res.status(400).json({ error: 'Comment ID is invalid.' });
+
+  const connection = await db.getConnection();
+  let liked;
+  let likeCount;
+  try {
+    await connection.beginTransaction();
+    const [comments] = await connection.execute(
+      'SELECT id FROM review_comments WHERE id = ? FOR UPDATE',
+      [commentId]
+    );
+    if (!comments.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Comment not found.' });
+    }
+
+    const [existingLikes] = await connection.execute(
+      'SELECT id FROM review_comment_likes WHERE comment_id = ? AND user_id = ?',
+      [commentId, req.user.id]
+    );
+    if (existingLikes.length) {
+      await connection.execute('DELETE FROM review_comment_likes WHERE id = ?', [existingLikes[0].id]);
+      liked = false;
+    } else {
+      await connection.execute(
+        'INSERT INTO review_comment_likes (comment_id, user_id) VALUES (?, ?)',
+        [commentId, req.user.id]
+      );
+      liked = true;
+    }
+
+    const [counts] = await connection.execute(
+      'SELECT COUNT(*) AS like_count FROM review_comment_likes WHERE comment_id = ?',
+      [commentId]
+    );
+    likeCount = Number(counts[0]?.like_count || 0);
+    await connection.commit();
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error('Failed to roll back review comment like:', rollbackError);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  return res.json({ liked, like_count: likeCount });
 });
 
 app.post('/api/reviews/:id/like', requireAuth, async (req, res) => {

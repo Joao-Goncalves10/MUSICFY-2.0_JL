@@ -1897,6 +1897,7 @@ function HomePage() {
           user={user}
           onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
         />
+        <ReviewComments review={review} user={user} />
         <ShareReviewButton review={review} user={user} />
         {user && Number(user.id) === Number(review.user_id) && (
           <ReviewExtraActions>
@@ -1909,7 +1910,6 @@ function HomePage() {
           </ReviewExtraActions>
         )}
       </footer>
-      <ReviewComments review={review} user={user} />
       </article>
     </LazyMount>
   );
@@ -2419,6 +2419,76 @@ function ReviewLikeButton({ review, user, onChange }) {
   );
 }
 
+function ReviewCommentLikeButton({ comment, user }) {
+  const [liked, setLiked] = useState(Boolean(Number(comment.liked_by_user)));
+  const [likeCount, setLikeCount] = useState(Number(comment.like_count || 0));
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    setLiked(Boolean(Number(comment.liked_by_user)));
+    setLikeCount(Number(comment.like_count || 0));
+  }, [comment.id, comment.liked_by_user, comment.like_count]);
+
+  if (!user) {
+    return (
+      <Link
+        to="/auth"
+        className="review-comment-like-btn"
+        aria-label={`Entre para curtir comentário. ${likeCount} curtidas.`}
+      >
+        <span aria-hidden="true">♡</span>
+        <span>{likeCount}</span>
+      </Link>
+    );
+  }
+  if (!isAccountApproved(user)) {
+    return (
+      <button
+        type="button"
+        className="review-comment-like-btn"
+        disabled
+        title="Sua conta precisa ser aprovada para curtir comentários."
+      >
+        <span aria-hidden="true">♡</span>
+        <span>{likeCount}</span>
+      </button>
+    );
+  }
+
+  const toggleLike = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    setError('');
+    try {
+      const response = await api.post(`/review-comments/${comment.id}/like`);
+      setLiked(Boolean(response.data.liked));
+      setLikeCount(Number(response.data.like_count || 0));
+    } catch (requestError) {
+      setError(requestError.response?.data?.error || 'Não foi possível curtir este comentário.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <span className="review-comment-like-control">
+      <button
+        type="button"
+        className={`review-comment-like-btn${liked ? ' is-liked' : ''}`}
+        aria-label={`${liked ? 'Descurtir' : 'Curtir'} comentário. ${likeCount} curtidas.`}
+        aria-pressed={liked}
+        disabled={isSaving}
+        onClick={() => void toggleLike()}
+      >
+        <span aria-hidden="true">{liked ? '♥' : '♡'}</span>
+        <span>{likeCount}</span>
+      </button>
+      {error && <small role="alert">{error}</small>}
+    </span>
+  );
+}
+
 function ReviewComments({ review, user }) {
   const [isOpen, setIsOpen] = useState(false);
   const [comments, setComments] = useState([]);
@@ -2468,7 +2538,7 @@ function ReviewComments({ review, user }) {
   };
 
   return (
-    <section className="review-comments">
+    <>
       <button
         type="button"
         className="review-comments-toggle"
@@ -2476,10 +2546,21 @@ function ReviewComments({ review, user }) {
         aria-controls={commentsId}
         onClick={() => setIsOpen((current) => !current)}
       >
-        {isOpen ? 'Ocultar comentários' : 'Comentar'}
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H7l-4 2v-6a7.5 7.5 0 1 1 17-3.5Z" />
+          <path d="M8 11h8M8 14.5h5" />
+        </svg>
+        <span>{isOpen ? 'Ocultar comentários' : 'Comentar'}</span>
       </button>
       {isOpen && (
         <div id={commentsId} className="review-comments-panel">
+          <header className="review-comments-heading">
+            <div>
+              <strong>Comentários</strong>
+              <small>Compartilhe o que você achou desta resenha.</small>
+            </div>
+            <span>{comments.length} {comments.length === 1 ? 'comentário' : 'comentários'}</span>
+          </header>
           {isLoading ? (
             <p className="review-comments-status" role="status">Carregando comentários…</p>
           ) : loadError ? (
@@ -2504,6 +2585,7 @@ function ReviewComments({ review, user }) {
                       <time dateTime={getDateTimeAttribute(comment.created_at)}>{formatDateTime(comment.created_at)}</time>
                     </header>
                     <p>{comment.comment_text}</p>
+                    <ReviewCommentLikeButton comment={comment} user={user} />
                   </div>
                 </article>
               ))}
@@ -2527,7 +2609,7 @@ function ReviewComments({ review, user }) {
                 aria-label="Escreva um comentário na resenha"
                 disabled={isLoading || isSubmitting}
               />
-              {submitError && <p className="review-comments-status" role="alert">{submitError}</p>}
+              {submitError && <p className="review-comments-status review-comment-submit-error" role="alert">{submitError}</p>}
               <div>
                 <small>{draft.length}/500</small>
                 <button type="submit" className="secondary-btn" disabled={isLoading || isSubmitting || !draft.trim()}>
@@ -2538,7 +2620,7 @@ function ReviewComments({ review, user }) {
           )}
         </div>
       )}
-    </section>
+    </>
   );
 }
 
@@ -5823,6 +5905,7 @@ function ReleaseDetailPage() {
                   user={user}
                   onChange={(liked, likeCount) => handleReviewLikeChange(review.id, liked, likeCount)}
                 />
+                <ReviewComments review={review} user={user} />
                 <ReviewExtraActions>
                   <ShareReviewButton
                     review={{
@@ -5843,7 +5926,6 @@ function ReleaseDetailPage() {
                   />
                 </ReviewExtraActions>
               </div>
-              <ReviewComments review={review} user={user} />
             </div>
           ))}
           {!reviews.length && <p className="explore-empty-state">Ainda não há resenhas para este lançamento.</p>}
@@ -7044,6 +7126,7 @@ function ProfilePage() {
                       <small><time dateTime={getDateTimeAttribute(review.created_at)}>{formatDateTime(review.created_at)}</time></small>
                       <div className="profile-review-actions">
                         <ReviewLikeButton review={review} user={user} />
+                        <ReviewComments review={review} user={user} />
                         <ReviewExtraActions>
                           <ShareReviewButton
                             review={{
@@ -7063,7 +7146,6 @@ function ProfilePage() {
                         </ReviewExtraActions>
                       </div>
                     </div>
-                    <ReviewComments review={review} user={user} />
                   </div>
                 </article>
               ))}
