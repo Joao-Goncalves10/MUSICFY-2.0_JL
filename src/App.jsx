@@ -1018,7 +1018,7 @@ function Navbar({ theme, onToggleTheme }) {
   return (
     <header className={`topbar glass-panel${isTopbarHidden ? ' topbar-hidden' : ''}${user?.is_suspended ? ' is-account-suspended' : ''}`}>
       <div className="brand-wrap">
-        <Link to="/" className="brand">MUSICFY</Link>
+        <Link to="/" className="brand">AEROMUSIC</Link>
       </div>
 
       {!user?.is_suspended && (
@@ -1744,7 +1744,7 @@ function HomePage() {
                 : 'Entre para acompanhar pessoas e guardar os lançamentos que você curte.'}
               </p>
               <Link to={user ? '/social' : '/auth'} className="secondary-btn">
-                {user ? 'Descobrir pessoas' : 'Entrar no Musicfy'}
+                {user ? 'Descobrir pessoas' : 'Entrar no AeroMusic'}
               </Link>
             </div>
           )}
@@ -2368,7 +2368,7 @@ function ShareReviewButton({ review, user }) {
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '') || 'resenha';
-  const fileName = `musicfy-story-${slugName}.png`;
+  const fileName = `aeromusic-story-${slugName}.png`;
 
   const downloadPng = () => {
     if (!storyBlob) return;
@@ -2399,8 +2399,8 @@ function ShareReviewButton({ review, user }) {
     const file = new File([storyBlob], fileName, { type: 'image/png' });
     const shareData = {
       files: [file],
-      title: review?.release_title || 'Resenha no Musicfy',
-      text: `Confira minha resenha de ${review?.release_title || 'um lançamento'} no Musicfy`,
+      title: review?.release_title || 'Resenha no AeroMusic',
+      text: `Confira minha resenha de ${review?.release_title || 'um lançamento'} no AeroMusic`,
     };
     const shareDataWithLink = { ...shareData, url: shareUrl };
 
@@ -2485,7 +2485,7 @@ function ShareReviewButton({ review, user }) {
             <header className="story-share-header">
               <div>
                 <p className="eyebrow">Compartilhar resenha</p>
-                <h2 id="story-share-title">{review?.release_title || 'Lançamento'} · {review?.artist_name || 'Musicfy'}</h2>
+                <h2 id="story-share-title">{review?.release_title || 'Lançamento'} · {review?.artist_name || 'AeroMusic'}</h2>
               </div>
               <button type="button" className="story-share-close" onClick={() => setIsOpen(false)} aria-label="Fechar janela de compartilhamento">
                 <span aria-hidden="true">×</span>
@@ -2519,7 +2519,7 @@ function ShareReviewButton({ review, user }) {
                 }}
               >
                 <strong>↗ Seguidores (No site)</strong>
-                <small>Envie pelo chat interno do Musicfy</small>
+                <small>Envie pelo chat interno do AeroMusic</small>
               </button>
             </div>
 
@@ -2633,7 +2633,7 @@ function ShareReviewButton({ review, user }) {
                     </p>
                     {!user && (
                       <Link to="/auth" className="primary-btn" onClick={() => setIsOpen(false)}>
-                        Entrar no Musicfy
+                        Entrar no AeroMusic
                       </Link>
                     )}
                   </div>
@@ -3550,8 +3550,8 @@ function ChatPage() {
                           <span>
                             <small>{message.shared_track_id ? 'MÚSICA COMPARTILHADA' : 'ÁLBUM COMPARTILHADO'}</small>
                             <strong>{message.shared_track_title || message.shared_release_title}</strong>
-                            <span>{message.shared_release_artist_name || 'Musicfy'}{message.shared_track_release_title ? ` · ${message.shared_track_release_title}` : ''}</span>
-                            <p>{message.shared_track_duration || 'Clique para abrir no Musicfy'}</p>
+                            <span>{message.shared_release_artist_name || 'AeroMusic'}{message.shared_track_release_title ? ` · ${message.shared_track_release_title}` : ''}</span>
+                            <p>{message.shared_track_duration || 'Clique para abrir no AeroMusic'}</p>
                           </span>
                         </Link>
                       )}
@@ -6011,7 +6011,7 @@ function ProfilePage() {
             <div>
               <h4>Acesso e segurança</h4>
               <p>Confirme sua senha atual para trocar o e-mail ou a senha de login.</p>
-              <p>Contas que entram somente com Google precisam usar “Esqueci a senha” para criar uma senha do Musicfy antes de alterar estes dados.</p>
+              <p>Contas que entram somente com Google precisam usar “Esqueci a senha” para criar uma senha do AeroMusic antes de alterar estes dados.</p>
             </div>
             <div className="profile-account-settings-grid">
               <label className="auth-field">
@@ -6068,7 +6068,7 @@ function ProfilePage() {
         <section className="profile-overview">
           <div className="profile-section-heading">
             <div>
-              <p className="eyebrow">Seu espaço Musicfy</p>
+              <p className="eyebrow">Seu espaço AeroMusic</p>
               <h2>Visão geral</h2>
               <p>Acompanhe sua atividade e volte ao que você curte.</p>
             </div>
@@ -6539,7 +6539,7 @@ function AuthPage() {
               <circle cx="18" cy="16" r="3" />
             </svg>
           </span>
-          <span><strong>MUSICFY</strong><small>O SOM DA SUA COMUNIDADE</small></span>
+          <span><strong>AEROMUSIC</strong><small>O SOM DA SUA COMUNIDADE</small></span>
         </div>
 
         <div className="auth-intro-copy">
@@ -6614,7 +6614,7 @@ function AuthPage() {
             <p className="auth-registration-note" role="status">{registrationSettingsError}</p>
           )}
           <button className="primary-btn auth-submit" type="submit">
-            {mode === 'login' ? 'Entrar no Musicfy' : 'Criar minha conta'}
+            {mode === 'login' ? 'Entrar no AeroMusic' : 'Criar minha conta'}
             <span aria-hidden="true">→</span>
           </button>
         </form>}

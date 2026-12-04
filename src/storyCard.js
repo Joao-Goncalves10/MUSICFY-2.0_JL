@@ -381,7 +381,7 @@ export async function renderStoryCard({ review, themeId = 'aura', showQuote = tr
   ctx.font = '800 24px "SF Pro Display", "Segoe UI", Arial, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('♫   RESENHA NO MUSICFY', STORY_WIDTH / 2, topPillY + topPillH / 2 + 1);
+  ctx.fillText('♫   RESENHA NO AEROMUSIC', STORY_WIDTH / 2, topPillY + topPillH / 2 + 1);
   ctx.restore();
 
   // 2. Central frosted glass card
@@ -504,7 +504,7 @@ export async function renderStoryCard({ review, themeId = 'aura', showQuote = tr
 
   // 5. Quote / Review text
   const rawQuote = showQuote ? String(review?.review_text || '').trim() : '';
-  const quoteText = rawQuote || `Deu nota ${scoreValue}/10 para este lançamento no Musicfy.`;
+  const quoteText = rawQuote || `Deu nota ${scoreValue}/10 para este lançamento no AeroMusic.`;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -561,16 +561,16 @@ export async function renderStoryCard({ review, themeId = 'aura', showQuote = tr
 
   ctx.fillStyle = isLight ? '#526277' : '#a7b0c3';
   ctx.font = '500 24px "SF Pro Text", "Segoe UI", Arial, sans-serif';
-  drawTruncatedText(ctx, `@${review?.username || 'musicfy'}`, contentX + avatarSize + 22, authorY + 42, contentW - avatarSize - 32);
+  drawTruncatedText(ctx, `@${review?.username || 'aeromusic'}`, contentX + avatarSize + 22, authorY + 42, contentW - avatarSize - 32);
   ctx.restore();
 
-  // 7. Bottom CTA / Musicfy wordmark for Instagram discovery
+  // 7. Bottom CTA / AeroMusic wordmark for Instagram discovery
   ctx.save();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
   ctx.fillStyle = isLight ? '#152232' : '#ffffff';
   ctx.font = '800 42px "SF Pro Display", "Segoe UI", Arial, sans-serif';
-  ctx.fillText('musicfy', STORY_WIDTH / 2, 1666);
+  ctx.fillText('AeroMusic', STORY_WIDTH / 2, 1666);
 
   ctx.fillStyle = isLight ? '#4f6075' : '#a7b0c3';
   ctx.font = '600 26px "SF Pro Text", "Segoe UI", Arial, sans-serif';
