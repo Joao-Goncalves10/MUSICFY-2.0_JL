@@ -2298,6 +2298,67 @@ app.delete('/api/reviews/:id', requireAuth, async (req, res) => {
   return res.json({ message: 'Review deleted.' });
 });
 
+app.get('/api/reviews/:id/comments', optionalAuth, async (req, res) => {
+  const reviewId = parsePositiveId(req.params.id);
+  if (!reviewId) return res.status(400).json({ error: 'Review ID is invalid.' });
+
+  const review = await getDb(`
+    SELECT rv.id
+    FROM reviews rv
+    JOIN users author ON author.id = rv.user_id
+    WHERE rv.id = ?
+      AND author.is_suspended = 0
+      AND (author.is_approved = 1 OR author.id = ?)
+  `, [reviewId, req.user?.id || 0]);
+  if (!review) return res.status(404).json({ error: 'Review not found.' });
+
+  const comments = await allDb(`
+    SELECT rc.id, rc.review_id, rc.user_id, rc.comment_text, rc.created_at,
+      u.username, u.full_name, u.avatar_url
+    FROM review_comments rc
+    JOIN users u ON u.id = rc.user_id
+    WHERE rc.review_id = ? AND u.is_suspended = 0 AND u.is_approved = 1
+    ORDER BY rc.id DESC
+    LIMIT 100
+  `, [reviewId]);
+  return res.json({ comments: comments.reverse() });
+});
+
+app.post('/api/reviews/:id/comments', requireAuth, async (req, res) => {
+  const reviewId = parsePositiveId(req.params.id);
+  if (!reviewId) return res.status(400).json({ error: 'Review ID is invalid.' });
+  if (typeof req.body?.comment_text !== 'string') {
+    return res.status(400).json({ error: 'Comment text is required.' });
+  }
+
+  const commentText = req.body.comment_text.trim();
+  if (!commentText || commentText.length > 500) {
+    return res.status(400).json({ error: 'Comments must contain between 1 and 500 characters.' });
+  }
+
+  const review = await getDb(`
+    SELECT rv.id
+    FROM reviews rv
+    JOIN users author ON author.id = rv.user_id
+    WHERE rv.id = ? AND author.is_suspended = 0 AND author.is_approved = 1
+  `, [reviewId]);
+  if (!review) return res.status(404).json({ error: 'Review not found.' });
+
+  const result = await runDb(
+    'INSERT INTO review_comments (review_id, user_id, comment_text) VALUES (?, ?, ?)',
+    [reviewId, req.user.id, commentText]
+  );
+  const comment = await getDb(`
+    SELECT rc.id, rc.review_id, rc.user_id, rc.comment_text, rc.created_at,
+      u.username, u.full_name, u.avatar_url
+    FROM review_comments rc
+    JOIN users u ON u.id = rc.user_id
+    WHERE rc.id = ?
+  `, [result.id]);
+  if (!comment) return res.status(404).json({ error: 'Review was removed before the comment could be loaded.' });
+  return res.status(201).json({ comment });
+});
+
 app.post('/api/reviews/:id/like', requireAuth, async (req, res) => {
   const review = await getDb(`
     SELECT rv.*, r.title AS release_title
@@ -3490,9 +3551,9 @@ app.get('/api/playlists/:playlistId', optionalAuth, async (req, res) => {
     JOIN users u ON u.id = pc.user_id
     LEFT JOIN users inviter ON inviter.id = pc.invited_by_user_id
     WHERE pc.playlist_id = ?
-      AND (UPPER(pc.status) = 'ACCEPTED' OR (? = 1 AND ? = ?))
+      AND (UPPER(pc.status) = 'ACCEPTED' OR ? = 1)
     ORDER BY pc.status ASC, pc.created_at ASC, pc.id ASC
-  `, [playlistId, access?.is_owner ? 1 : 0, access?.is_owner ? playlist.user_id : 0, playlist.user_id]);
+  `, [playlistId, access?.is_owner ? 1 : 0]);
 
   const tracks = await allDb(`
     SELECT pt.track_id, pt.sort_order, t.title AS track_title, t.duration, t.explicit,
@@ -3662,6 +3723,50 @@ app.post('/api/playlists/:playlistId/collaborators', requireAuth, async (req, re
   return res.status(201).json({ message: 'Invitation sent.', collaboratorId });
 });
 
+app.delete('/api/playlists/:playlistId/collaborators/:userId', requireAuth, async (req, res) => {
+  const playlistId = parsePositiveId(req.params.playlistId);
+  const collaboratorUserId = parsePositiveId(req.params.userId);
+  if (!playlistId || !collaboratorUserId) {
+    return res.status(400).json({ error: 'Playlist and user are required.' });
+  }
+
+  const access = await getPlaylistAccess(playlistId, req.user.id);
+  if (!access?.is_owner) return res.status(404).json({ error: 'Playlist not found.' });
+  if (collaboratorUserId === Number(access.user_id)) {
+    return res.status(400).json({ error: 'The playlist owner cannot be removed.' });
+  }
+
+  const connection = await db.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [collaborators] = await connection.execute(
+      'SELECT id FROM playlist_collaborators WHERE playlist_id = ? AND user_id = ? FOR UPDATE',
+      [playlistId, collaboratorUserId]
+    );
+    if (!collaborators.length) {
+      await connection.rollback();
+      return res.status(404).json({ error: 'Collaborator not found.' });
+    }
+
+    await connection.execute(
+      'DELETE FROM notifications WHERE playlist_collaborator_id = ? AND user_id = ?',
+      [collaborators[0].id, collaboratorUserId]
+    );
+    await connection.execute(
+      'DELETE FROM playlist_collaborators WHERE id = ? AND playlist_id = ? AND user_id = ?',
+      [collaborators[0].id, playlistId, collaboratorUserId]
+    );
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+
+  return res.json({ message: 'Collaborator removed.' });
+});
+
 app.put('/api/playlists/:playlistId', requireAuth, async (req, res) => {
   const playlistId = parsePositiveId(req.params.playlistId);
   if (!playlistId) return res.status(400).json({ error: 'Invalid playlist ID.' });
@@ -3812,6 +3917,7 @@ app.post('/api/favorites/:trackId', requireAuth, async (req, res) => {
 
 const resetCatalogHandler = async (req, res) => {
   try {
+    await runDb('DELETE FROM review_comments');
     await runDb('DELETE FROM review_likes');
     await runDb('DELETE FROM playlist_tracks');
     await runDb('DELETE FROM favorites');

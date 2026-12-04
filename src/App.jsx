@@ -1886,6 +1886,7 @@ function HomePage() {
           </ReviewExtraActions>
         )}
       </footer>
+      <ReviewComments review={review} user={user} />
       </article>
     </LazyMount>
   );
@@ -2392,6 +2393,129 @@ function ReviewLikeButton({ review, user, onChange }) {
       </button>
       {error && <span className="follow-error" role="alert">{error}</span>}
     </div>
+  );
+}
+
+function ReviewComments({ review, user }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [comments, setComments] = useState([]);
+  const [draft, setDraft] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [submitError, setSubmitError] = useState('');
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const commentsId = `review-comments-${review.id}`;
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let active = true;
+    setComments([]);
+    setIsLoading(true);
+    setLoadError('');
+    api.get(`/reviews/${review.id}/comments`)
+      .then((response) => {
+        if (active) setComments(response.data.comments || []);
+      })
+      .catch((requestError) => {
+        if (active) setLoadError(requestError.response?.data?.error || 'Não foi possível carregar os comentários.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+    return () => { active = false; };
+  }, [isOpen, loadAttempt, review.id]);
+
+  const submitComment = async (event) => {
+    event.preventDefault();
+    const commentText = draft.trim();
+    if (!commentText || isSubmitting) return;
+
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      const response = await api.post(`/reviews/${review.id}/comments`, { comment_text: commentText });
+      setComments((current) => [...current, response.data.comment].slice(-100));
+      setDraft('');
+    } catch (requestError) {
+      setSubmitError(requestError.response?.data?.error || 'Não foi possível publicar o comentário.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="review-comments">
+      <button
+        type="button"
+        className="review-comments-toggle"
+        aria-expanded={isOpen}
+        aria-controls={commentsId}
+        onClick={() => setIsOpen((current) => !current)}
+      >
+        {isOpen ? 'Ocultar comentários' : 'Comentar'}
+      </button>
+      {isOpen && (
+        <div id={commentsId} className="review-comments-panel">
+          {isLoading ? (
+            <p className="review-comments-status" role="status">Carregando comentários…</p>
+          ) : loadError ? (
+            <div className="review-comments-error">
+              <p role="alert">{loadError}</p>
+              <button type="button" className="review-comments-retry" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>
+                Tentar novamente
+              </button>
+            </div>
+          ) : comments.length ? (
+            <div className="review-comment-list">
+              {comments.map((comment) => (
+                <article key={comment.id} className="review-comment">
+                  <img
+                    src={comment.avatar_url || imagePlaceholder}
+                    onError={(event) => handleImageError(event, imagePlaceholder)}
+                    alt=""
+                  />
+                  <div>
+                    <header>
+                      <strong>{comment.full_name || comment.username}</strong>
+                      <time dateTime={getDateTimeAttribute(comment.created_at)}>{formatDateTime(comment.created_at)}</time>
+                    </header>
+                    <p>{comment.comment_text}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="review-comments-status">Ainda não há comentários. Seja a primeira pessoa a comentar.</p>
+          )}
+
+          {!user ? (
+            <Link to="/auth" className="review-comments-login">Entre para comentar</Link>
+          ) : !isAccountApproved(user) ? (
+            <p className="review-comments-status">Sua conta aguarda aprovação para poder comentar.</p>
+          ) : (
+            <form className="review-comment-form" onSubmit={submitComment}>
+              <textarea
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                maxLength={500}
+                rows={2}
+                placeholder="Escreva um comentário…"
+                aria-label="Escreva um comentário na resenha"
+                disabled={isLoading || isSubmitting}
+              />
+              {submitError && <p className="review-comments-status" role="alert">{submitError}</p>}
+              <div>
+                <small>{draft.length}/500</small>
+                <button type="submit" className="secondary-btn" disabled={isLoading || isSubmitting || !draft.trim()}>
+                  {isSubmitting ? 'Publicando…' : 'Enviar comentário'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -5691,6 +5815,7 @@ function ReleaseDetailPage() {
                   />
                 </ReviewExtraActions>
               </div>
+              <ReviewComments review={review} user={user} />
             </div>
           ))}
           {!reviews.length && <p className="explore-empty-state">Ainda não há resenhas para este lançamento.</p>}
@@ -5716,6 +5841,7 @@ function PlaylistPage() {
   const [collaboratorResults, setCollaboratorResults] = useState([]);
   const [isLoadingCollaborators, setIsLoadingCollaborators] = useState(false);
   const [isInvitingCollaborator, setIsInvitingCollaborator] = useState(false);
+  const [removingCollaboratorId, setRemovingCollaboratorId] = useState(null);
   const [collaboratorMessage, setCollaboratorMessage] = useState('');
   const [form, setForm] = useState({ name: '', description: '', cover_url: '', is_public: true });
 
@@ -5821,6 +5947,34 @@ function PlaylistPage() {
       setActionError(requestError.response?.data?.error || 'Não foi possível enviar o convite.');
     } finally {
       setIsInvitingCollaborator(false);
+    }
+  };
+
+  const removeCollaborator = async (person) => {
+    const isPending = String(person.status).toUpperCase() === 'PENDING';
+    const confirmation = isPending
+      ? `Cancelar o convite enviado para @${person.username}?`
+      : `Remover @${person.username} desta playlist? A pessoa perderá o acesso de colaborador.`;
+    if (!window.confirm(confirmation)) return;
+
+    setActionError('');
+    setCollaboratorMessage('');
+    setRemovingCollaboratorId(Number(person.user_id));
+    try {
+      await api.delete(`/playlists/${playlistId}/collaborators/${person.user_id}`);
+    } catch (requestError) {
+      setActionError(requestError.response?.data?.error || 'Não foi possível remover esta pessoa da playlist.');
+      setRemovingCollaboratorId(null);
+      return;
+    }
+    setRemovingCollaboratorId(null);
+    setCollaboratorMessage(isPending
+      ? `Convite para @${person.username} cancelado.`
+      : `@${person.username} foi removido da playlist.`);
+    try {
+      await reloadPlaylist();
+    } catch {
+      setActionError('A pessoa foi removida, mas não foi possível atualizar a playlist. Recarregue a página.');
     }
   };
 
@@ -5949,20 +6103,45 @@ function PlaylistPage() {
               </span>
             </Link>
             {acceptedCollaborators.map((person) => (
-              <Link key={person.id} to={`/profile/${person.user_id}`} className="playlist-collaborator-card">
-                <img src={person.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
-                <span>
-                  <strong>{person.full_name || person.username}</strong>
-                  <small>Colaborador</small>
-                </span>
-              </Link>
+              <div key={person.id} className="playlist-collaborator-entry">
+                <Link to={`/profile/${person.user_id}`} className="playlist-collaborator-card">
+                  <img src={person.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                  <span>
+                    <strong>{person.full_name || person.username}</strong>
+                    <small>Colaborador</small>
+                  </span>
+                </Link>
+                {canManagePlaylist && (
+                  <button
+                    type="button"
+                    className="playlist-collaborator-remove"
+                    onClick={() => void removeCollaborator(person)}
+                    disabled={removingCollaboratorId === Number(person.user_id)}
+                    aria-label={`Remover @${person.username} da playlist`}
+                  >
+                    {removingCollaboratorId === Number(person.user_id) ? 'Removendo…' : 'Remover'}
+                  </button>
+                )}
+              </div>
             ))}
           </div>
           {canManagePlaylist && pendingCollaborators.length > 0 && (
             <div className="playlist-pending-invites">
               <span>Convites pendentes</span>
               <div>
-                {pendingCollaborators.map((person) => <small key={person.id}>@{person.username}</small>)}
+                {pendingCollaborators.map((person) => (
+                  <span className="playlist-pending-invite" key={person.id}>
+                    <small>@{person.username}</small>
+                    <button
+                      type="button"
+                      onClick={() => void removeCollaborator(person)}
+                      disabled={removingCollaboratorId === Number(person.user_id)}
+                      aria-label={`Cancelar convite para @${person.username}`}
+                    >
+                      {removingCollaboratorId === Number(person.user_id) ? 'Cancelando…' : 'Cancelar'}
+                    </button>
+                  </span>
+                ))}
               </div>
             </div>
           )}
@@ -6856,6 +7035,7 @@ function ProfilePage() {
                         </ReviewExtraActions>
                       </div>
                     </div>
+                    <ReviewComments review={review} user={user} />
                   </div>
                 </article>
               ))}

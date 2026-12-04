@@ -4635,6 +4635,17 @@ textarea {
   gap: 8px;
 }
 
+.playlist-collaborator-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass-soft);
+}
+
 .playlist-collaborator-card {
   display: inline-flex;
   align-items: center;
@@ -4651,6 +4662,37 @@ textarea {
 .playlist-collaborator-card:hover {
   border-color: rgba(155, 229, 199, 0.4);
   background: rgba(155, 229, 199, 0.09);
+}
+
+.playlist-collaborator-entry .playlist-collaborator-card {
+  min-width: 0;
+  padding: 4px 7px 4px 4px;
+  border: 0;
+  background: transparent;
+}
+
+.playlist-collaborator-remove,
+.playlist-pending-invite button {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 0.65rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.playlist-collaborator-remove:hover,
+.playlist-pending-invite button:hover {
+  border-color: rgba(255, 128, 128, 0.45);
+  color: #ffb0b0;
+}
+
+.playlist-collaborator-remove:disabled,
+.playlist-pending-invite button:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .playlist-collaborator-card.is-owner {
@@ -4709,6 +4751,21 @@ textarea {
   color: var(--secondary);
   background: rgba(242, 213, 107, 0.1);
   font-size: 0.68rem;
+}
+
+.playlist-pending-invite {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass-soft);
+}
+
+.playlist-pending-invite button {
+  padding: 3px 7px;
+  border: 0;
 }
 
 .playlist-edit-form {
@@ -5266,6 +5323,147 @@ textarea {
 
 .review-like-control .follow-error {
   text-align: left;
+}
+
+.review-comments {
+  width: 100%;
+}
+
+.review-comments-toggle {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--glass-soft);
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.review-comments-toggle:hover {
+  border-color: color-mix(in srgb, var(--primary) 36%, var(--line));
+  background: color-mix(in srgb, var(--primary) 10%, var(--glass-soft));
+  color: var(--primary);
+}
+
+.review-comments-panel {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--glass) 72%, transparent);
+}
+
+.review-comment-list {
+  display: grid;
+  max-height: 320px;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.review-comment {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--glass-soft);
+}
+
+.review-comment > img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.review-comment > div {
+  display: grid;
+  min-width: 0;
+  gap: 5px;
+}
+
+.review-comment header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.review-comment header strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-comment time,
+.review-comment-form small {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 0.67rem;
+}
+
+.review-comment p {
+  margin: 0;
+  color: var(--text);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.review-comments-status,
+.review-comments-error p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.review-comments-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.review-comments-retry,
+.review-comments-login {
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.review-comment-form {
+  display: grid;
+  gap: 8px;
+}
+
+.review-comment-form textarea {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--control-background);
+  color: var(--text);
+  resize: vertical;
+}
+
+.review-comment-form > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 
 @media (max-width: 600px) {
