@@ -3271,6 +3271,7 @@ function ChatPage() {
   const [contactSearch, setContactSearch] = useState('');
   const [contactResults, setContactResults] = useState([]);
   const [isSearchingContacts, setIsSearchingContacts] = useState(false);
+  const [isContactSearchFocused, setIsContactSearchFocused] = useState(false);
   const [followedUsers, setFollowedUsers] = useState([]);
   const [isLoadingFollowedUsers, setIsLoadingFollowedUsers] = useState(false);
   const [followedUsersError, setFollowedUsersError] = useState('');
@@ -3298,6 +3299,8 @@ function ChatPage() {
   const [isLoadingReview, setIsLoadingReview] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const messageListRef = useRef(null);
+  const draftInputRef = useRef(null);
+  const contactSearchInputRef = useRef(null);
   const shouldStickToBottom = useRef(true);
   const messagesRef = useRef([]);
   const [newMessageCount, setNewMessageCount] = useState(0);
@@ -3580,6 +3583,7 @@ function ChatPage() {
     shouldStickToBottom.current = true;
     setNewMessageCount(0);
     setActiveContact(contact);
+    setIsContactSearchFocused(false);
     setContactSearch('');
     setContactResults([]);
     setThreadError('');
@@ -3592,6 +3596,7 @@ function ChatPage() {
   const selectGroup = (group) => {
     shouldStickToBottom.current = true;
     setNewMessageCount(0);
+    setIsContactSearchFocused(false);
     setContactSearch('');
     setContactResults([]);
     setThreadError('');
@@ -3812,16 +3817,49 @@ function ChatPage() {
               </button>
             </div>
           </div>
-          <label className="chat-contact-search">
-            <span className="sr-only">Buscar pessoas para conversar</span>
-            <input
-              type="search"
-              value={contactSearch}
-              onChange={(event) => setContactSearch(event.target.value)}
-              placeholder="Buscar nome ou @usuário"
-              maxLength={100}
-            />
-          </label>
+          <div
+            className="chat-contact-search-area"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setIsContactSearchFocused(false);
+            }}
+          >
+            <label className="chat-contact-search">
+              <span className="sr-only">Buscar pessoas para conversar</span>
+              <input
+                ref={contactSearchInputRef}
+                type="search"
+                value={contactSearch}
+                onFocus={() => setIsContactSearchFocused(true)}
+                onChange={(event) => setContactSearch(event.target.value)}
+                placeholder="Buscar nome ou @usuário"
+                maxLength={100}
+              />
+            </label>
+            {isContactSearchFocused && !contactSearch.trim() && (
+              <div className="chat-followed-suggestions" aria-label="Sugestões de pessoas que você segue">
+                <h3>Pessoas que você segue</h3>
+                {followedContactSuggestions.map((contact) => (
+                  <button
+                    type="button"
+                    key={`suggestion-${contact.id}`}
+                    className="chat-contact-option"
+                    onClick={() => selectContact(contact)}
+                  >
+                    <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
+                    <span>
+                      <strong>{contact.full_name || contact.username}</strong>
+                      <small>@{contact.username} · Você segue</small>
+                    </span>
+                  </button>
+                ))}
+                {isLoadingFollowedUsers && <p role="status">Carregando sugestões…</p>}
+                {followedUsersError && <p role="alert">{followedUsersError}</p>}
+                {!isLoadingFollowedUsers && !followedUsersError && !followedContactSuggestions.length && (
+                  <p>Você ainda não segue ninguém.</p>
+                )}
+              </div>
+            )}
+          </div>
           {inboxError && (
             <p className="chat-inline-error" role="alert">
               {inboxError}
@@ -3856,29 +3894,8 @@ function ChatPage() {
               )
             ) : isLoadingInbox ? (
               <p className="chat-inbox-empty">Carregando conversas…</p>
-            ) : groups.length || conversations.length || followedContactSuggestions.length || isLoadingFollowedUsers || followedUsersError ? (
+            ) : groups.length || conversations.length ? (
               <>
-                {followedContactSuggestions.length > 0 && (
-                  <section className="chat-followed-suggestions" aria-label="Sugestões de pessoas que você segue">
-                    <h3>Comece uma conversa</h3>
-                    {followedContactSuggestions.map((contact) => (
-                      <button
-                        type="button"
-                        key={`suggestion-${contact.id}`}
-                        className="chat-contact-option"
-                        onClick={() => selectContact(contact)}
-                      >
-                        <img src={contact.avatar_url || imagePlaceholder} onError={(event) => handleImageError(event, imagePlaceholder)} alt="" />
-                        <span>
-                          <strong>{contact.full_name || contact.username}</strong>
-                          <small>@{contact.username} · Você segue</small>
-                        </span>
-                      </button>
-                    ))}
-                  </section>
-                )}
-                {isLoadingFollowedUsers && !followedUsers.length && <p className="chat-inbox-empty" role="status">Carregando sugestões…</p>}
-                {followedUsersError && <p className="chat-inbox-empty" role="alert">{followedUsersError}</p>}
                 {groups.map((group) => {
                   const lastMessagePreview = group.last_message_body
                     || (group.last_message_image_id ? 'Imagem ou GIF' : '')
@@ -4044,6 +4061,11 @@ function ChatPage() {
                     <span aria-hidden="true">✦</span>
                     <strong>Comece a conversa</strong>
                     <p>Compartilhe uma descoberta musical ou mande um oi.</p>
+                    {canSendMessages && (
+                      <button type="button" className="secondary-btn" onClick={() => draftInputRef.current?.focus()}>
+                        Escrever primeira mensagem
+                      </button>
+                    )}
                   </div>
                 )}
                 {newMessageCount > 0 && (
@@ -4115,6 +4137,7 @@ function ChatPage() {
               {canSendMessages ? (
                 <form className="chat-composer" onSubmit={sendMessage}>
                   <textarea
+                    ref={draftInputRef}
                     value={draft}
                     onChange={(event) => setDraft(event.target.value)}
                     onKeyDown={(event) => {
@@ -4167,6 +4190,13 @@ function ChatPage() {
               </span>
               <h2>Suas conversas, no seu ritmo</h2>
               <p>Escolha uma conversa ou busque alguém para compartilhar álbuns, músicas, resenhas, imagens e GIFs.</p>
+              <button
+                type="button"
+                className="secondary-btn chat-welcome-action"
+                onClick={() => contactSearchInputRef.current?.focus()}
+              >
+                Nova mensagem
+              </button>
             </div>
           )}
         </section>
@@ -6560,6 +6590,7 @@ function ProfilePage() {
                 value={form.avatar_url}
                 onChange={(value) => setForm({ ...form, avatar_url: value })}
                 placeholder="URL da foto de perfil"
+                cropAspectRatio={1}
                 onImageUpload={uploadImage}
                 onUploadStateChange={(uploading) => setProfileImageUploads((count) => count + (uploading ? 1 : -1))}
               />
@@ -6568,6 +6599,7 @@ function ProfilePage() {
                 value={form.banner_url}
                 onChange={(value) => setForm({ ...form, banner_url: value })}
                 placeholder="URL do banner do perfil"
+                cropAspectRatio={3}
                 onImageUpload={uploadImage}
                 onUploadStateChange={(uploading) => setProfileImageUploads((count) => count + (uploading ? 1 : -1))}
               />
@@ -7262,11 +7294,106 @@ function AuthPage() {
   );
 }
 
-function ImageUploadField({ label, value, onChange, placeholder, hint, onImageUpload, onUploadStateChange }) {
+const getImageCropRect = (image, aspectRatio, zoom, horizontal, vertical) => {
+  const sourceWidth = image.naturalWidth || image.width;
+  const sourceHeight = image.naturalHeight || image.height;
+  let width;
+  let height;
+
+  if (sourceWidth / sourceHeight > aspectRatio) {
+    height = sourceHeight;
+    width = height * aspectRatio;
+  } else {
+    width = sourceWidth;
+    height = width / aspectRatio;
+  }
+
+  width /= zoom;
+  height /= zoom;
+  return {
+    x: (sourceWidth - width) * (horizontal / 100),
+    y: (sourceHeight - height) * (vertical / 100),
+    width,
+    height,
+  };
+};
+
+const drawImageCrop = (image, canvas, aspectRatio, settings, maxSide) => {
+  const width = aspectRatio >= 1 ? maxSide : Math.round(maxSide * aspectRatio);
+  const height = aspectRatio >= 1 ? Math.round(maxSide / aspectRatio) : maxSide;
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return false;
+
+  const rect = getImageCropRect(image, aspectRatio, settings.zoom, settings.horizontal, settings.vertical);
+  context.clearRect(0, 0, width, height);
+  context.drawImage(image, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height);
+  return true;
+};
+
+function ImageUploadField({
+  label,
+  value,
+  onChange,
+  placeholder,
+  hint,
+  onImageUpload,
+  onUploadStateChange,
+  cropAspectRatio,
+}) {
   const inputRef = useRef(null);
+  const cropImageRef = useRef(null);
+  const cropPreviewRef = useRef(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [pendingCrop, setPendingCrop] = useState(null);
+  const [cropSettings, setCropSettings] = useState({ zoom: 1, horizontal: 50, vertical: 50 });
+  const [isCropImageLoaded, setIsCropImageLoaded] = useState(false);
+  const [cropError, setCropError] = useState('');
+  const aspectRatio = Number(cropAspectRatio);
+  const canCrop = Number.isFinite(aspectRatio) && aspectRatio > 0;
+
+  useEffect(() => {
+    const objectUrl = pendingCrop?.url;
+    return () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [pendingCrop?.url]);
+
+  useEffect(() => {
+    if (!pendingCrop || !isCropImageLoaded || !cropImageRef.current || !cropPreviewRef.current) return;
+    if (!drawImageCrop(cropImageRef.current, cropPreviewRef.current, aspectRatio, cropSettings, 480)) {
+      setCropError('Não foi possível pré-visualizar esta imagem.');
+    }
+  }, [aspectRatio, cropSettings, isCropImageLoaded, pendingCrop]);
+
+  useEffect(() => {
+    if (!pendingCrop) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape' && !isUploading) setPendingCrop(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [isUploading, pendingCrop]);
+
+  const uploadSelectedFile = async (file) => {
+    setUploadError('');
+    setIsUploading(true);
+    onUploadStateChange?.(true);
+    try {
+      onChange(await onImageUpload(file));
+      return true;
+    } catch (error) {
+      console.error('Image upload failed:', error);
+      setUploadError(error.response?.data?.error || 'Não foi possível enviar a imagem. Tente novamente.');
+      return false;
+    } finally {
+      setIsUploading(false);
+      onUploadStateChange?.(false);
+    }
+  };
 
   const handleSelectedFile = async (file) => {
     if (!file) return;
@@ -7279,16 +7406,41 @@ function ImageUploadField({ label, value, onChange, placeholder, hint, onImageUp
     }
 
     setUploadError('');
-    setIsUploading(true);
-    onUploadStateChange?.(true);
+    const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+    if (canCrop && !isGif) {
+      setCropSettings({ zoom: 1, horizontal: 50, vertical: 50 });
+      setIsCropImageLoaded(false);
+      setCropError('');
+      setPendingCrop({ file, url: URL.createObjectURL(file) });
+      return;
+    }
+    await uploadSelectedFile(file);
+  };
+
+  const applyCrop = async () => {
+    const image = cropImageRef.current;
+    if (!pendingCrop || !image || !isCropImageLoaded) return;
+    setCropError('');
+
     try {
-      onChange(await onImageUpload(file));
+      const canvas = document.createElement('canvas');
+      if (!drawImageCrop(image, canvas, aspectRatio, cropSettings, 1600)) {
+        throw new Error('Não foi possível preparar esta imagem.');
+      }
+
+      const mimeType = pendingCrop.file.type === 'image/png'
+        ? 'image/png'
+        : pendingCrop.file.type === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, mimeType, 0.92));
+      if (!blob) throw new Error('Não foi possível preparar esta imagem.');
+
+      const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+      const baseName = pendingCrop.file.name.replace(/\.[^.]+$/, '') || 'imagem';
+      const croppedFile = new File([blob], `${baseName}-cortada.${extension}`, { type: blob.type });
+      if (await uploadSelectedFile(croppedFile)) setPendingCrop(null);
     } catch (error) {
-      console.error('Image upload failed:', error);
-      setUploadError(error.response?.data?.error || 'Não foi possível enviar a imagem. Tente novamente.');
-    } finally {
-      setIsUploading(false);
-      onUploadStateChange?.(false);
+      console.error('Image crop failed:', error);
+      setCropError(error.message || 'Não foi possível ajustar esta imagem.');
     }
   };
 
@@ -7322,16 +7474,95 @@ function ImageUploadField({ label, value, onChange, placeholder, hint, onImageUp
         </button>
       </div>
       <input ref={inputRef} type="file" accept=".jpg,.jpeg,.png,.gif,.webp" hidden onChange={handleFileChange} />
-      <div className="image-preview">
+      <div className="image-preview" style={{ '--image-preview-ratio': canCrop ? aspectRatio : 1 }}>
         {value ? (
           <img src={value} alt={label} />
         ) : (
           <div className="image-empty-state">Sem imagem</div>
         )}
       </div>
-      <div className="image-drop-hint">{hint || 'Arraste e solte ou use a URL abaixo'}</div>
+      <div className="image-drop-hint">
+        {hint || 'Arraste e solte ou use a URL abaixo'}
+        {canCrop && <span> GIFs são enviados sem recorte para manter a animação.</span>}
+      </div>
       {uploadError && <p className="image-upload-error" role="alert">{uploadError}</p>}
       <input type="url" maxLength={512} value={value} placeholder={placeholder} disabled={isUploading} onChange={(e) => onChange(e.target.value)} />
+      {pendingCrop && createPortal(
+        <div
+          className="image-crop-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isUploading) setPendingCrop(null);
+          }}
+        >
+          <section className="image-crop-dialog" role="dialog" aria-modal="true" aria-label={`Ajustar ${label.toLowerCase()}`}>
+            <header>
+              <div>
+                <p className="eyebrow">Enquadramento</p>
+                <h2>Ajuste a imagem</h2>
+              </div>
+              <button type="button" className="image-crop-close" onClick={() => setPendingCrop(null)} disabled={isUploading} aria-label="Cancelar ajuste">
+                ×
+              </button>
+            </header>
+            <p className="image-crop-help">Escolha a parte da imagem que será exibida e ajuste o zoom.</p>
+            <img
+              ref={cropImageRef}
+              className="image-crop-source"
+              src={pendingCrop.url}
+              alt=""
+              onLoad={() => setIsCropImageLoaded(true)}
+              onError={() => setCropError('Não foi possível abrir esta imagem.')}
+            />
+            <div className="image-crop-preview" style={{ '--crop-aspect-ratio': aspectRatio }}>
+              <canvas ref={cropPreviewRef} aria-label="Prévia do enquadramento" />
+            </div>
+            <label className="image-crop-control">
+              Zoom
+              <input
+                type="range"
+                min="1"
+                max="3"
+                step="0.01"
+                value={cropSettings.zoom}
+                onChange={(event) => setCropSettings((current) => ({ ...current, zoom: Number(event.target.value) }))}
+                disabled={!isCropImageLoaded || isUploading}
+              />
+            </label>
+            <label className="image-crop-control">
+              Horizontal
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={cropSettings.horizontal}
+                onChange={(event) => setCropSettings((current) => ({ ...current, horizontal: Number(event.target.value) }))}
+                disabled={!isCropImageLoaded || isUploading}
+              />
+            </label>
+            <label className="image-crop-control">
+              Vertical
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={cropSettings.vertical}
+                onChange={(event) => setCropSettings((current) => ({ ...current, vertical: Number(event.target.value) }))}
+                disabled={!isCropImageLoaded || isUploading}
+              />
+            </label>
+            {(cropError || uploadError) && <p className="image-crop-error" role="alert">{cropError || uploadError}</p>}
+            <footer>
+              <button type="button" className="secondary-btn" onClick={() => setPendingCrop(null)} disabled={isUploading}>
+                Cancelar
+              </button>
+              <button type="button" className="primary-btn" onClick={() => void applyCrop()} disabled={!isCropImageLoaded || isUploading}>
+                {isUploading ? 'Enviando…' : 'Aplicar e enviar'}
+              </button>
+            </footer>
+          </section>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
@@ -8218,6 +8449,7 @@ function AdminPage() {
               value={artistForm.image_url}
               onChange={(value) => setArtistForm({ ...artistForm, image_url: value })}
               placeholder="https://..."
+              cropAspectRatio={1}
               onImageUpload={uploadImage}
               onUploadStateChange={(uploading) => setArtistImageUploads((count) => count + (uploading ? 1 : -1))}
             />
@@ -8226,6 +8458,7 @@ function AdminPage() {
               value={artistForm.banner_url}
               onChange={(value) => setArtistForm({ ...artistForm, banner_url: value })}
               placeholder="https://..."
+              cropAspectRatio={3}
               hint="JPG, PNG, GIF ou WebP de até 10 MB. Você também pode informar uma URL."
               onImageUpload={uploadImage}
               onUploadStateChange={(uploading) => setArtistImageUploads((count) => count + (uploading ? 1 : -1))}
@@ -8342,6 +8575,7 @@ function AdminPage() {
             value={releaseForm.cover_url}
             onChange={(value) => setReleaseForm({ ...releaseForm, cover_url: value })}
             placeholder="https://..."
+            cropAspectRatio={1}
             onImageUpload={uploadImage}
             onUploadStateChange={setIsReleaseCoverUploading}
           />
@@ -8636,6 +8870,7 @@ function AdminPage() {
             value={featuredForm.banner_url}
             onChange={(value) => setFeaturedForm({ ...featuredForm, banner_url: value })}
             placeholder="https://..."
+            cropAspectRatio={2.4}
             hint="Escolha uma imagem horizontal ou informe uma URL."
             onImageUpload={uploadImage}
             onUploadStateChange={setIsFeaturedBannerUploading}
