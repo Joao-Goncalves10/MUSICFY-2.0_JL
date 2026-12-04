@@ -270,6 +270,18 @@ CREATE TABLE IF NOT EXISTS review_comments (
   CONSTRAINT fk_review_comments_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS review_comment_likes (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  comment_id BIGINT UNSIGNED NOT NULL,
+  user_id BIGINT UNSIGNED NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_review_comment_likes (comment_id, user_id),
+  KEY idx_review_comment_likes_user_id (user_id),
+  CONSTRAINT fk_review_comment_likes_comment FOREIGN KEY (comment_id) REFERENCES review_comments(id) ON DELETE CASCADE,
+  CONSTRAINT fk_review_comment_likes_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS playlists (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id BIGINT UNSIGNED NOT NULL,
