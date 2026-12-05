@@ -3058,6 +3058,26 @@ select option:checked {
   font-size: 0.78rem;
 }
 
+.track-artist-credit {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.track-artist-credit a,
+.lyrics-viewer-featured-artists a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.track-artist-credit a:hover,
+.lyrics-viewer-featured-artists a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .explicit-tag,
 .clean-tag {
   display: inline-flex;
@@ -7142,6 +7162,10 @@ textarea {
   white-space: nowrap;
 }
 
+.lyrics-viewer-featured-artists {
+  color: rgba(240,242,219,0.76);
+}
+
 .lyrics-viewer-track-info a:hover {
   color: #fff;
   text-decoration: underline;
@@ -7577,6 +7601,69 @@ textarea {
   display: grid;
   gap: 12px;
   padding-top: 12px;
+}
+
+.track-featured-editor {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass-soft);
+}
+
+.track-featured-editor legend {
+  padding: 0 5px;
+  color: var(--text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.track-featured-selected,
+.track-featured-search-results {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.track-featured-chip,
+.track-featured-search-result {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text);
+  background: var(--glass-strong);
+  font-size: 0.76rem;
+}
+
+.track-featured-chip {
+  cursor: pointer;
+}
+
+.track-featured-chip span {
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.track-featured-search-result {
+  color: var(--primary);
+  cursor: pointer;
+}
+
+.track-featured-search-result:hover,
+.track-featured-chip:hover {
+  border-color: var(--primary);
+}
+
+.track-featured-empty {
+  color: var(--muted);
+  font-size: 0.74rem;
 }
 
 .track-editor-lyrics-grid {

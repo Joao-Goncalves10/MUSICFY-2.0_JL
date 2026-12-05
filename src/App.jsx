@@ -5618,6 +5618,7 @@ function ReleaseDetailPage() {
             const isAddingToPlaylist = pendingPlaylistTrackIds.has(Number(track.id));
             const trackRatingCount = Number(track.track_rating_count || 0);
             const trackRatingAverage = trackRatingCount ? Number(track.track_rating_avg || 0) : null;
+            const featuredArtists = track.featured_artists || [];
             return (
               <div key={track.id} className={`track-item glass-panel ${isLyricsOpen ? 'is-open' : ''}`}>
                 <div className="track-row-main">
@@ -5625,6 +5626,20 @@ function ReleaseDetailPage() {
                   <div className="track-main">
                     <div className="track-text-block">
                       <strong>{track.title}</strong>
+                      <span className="track-artist-credit">
+                        <Link to={`/artists/${release.artist_id}`}>{release.artist_name}</Link>
+                        {featuredArtists.length > 0 && (
+                          <span>
+                            {' feat. '}
+                            {featuredArtists.map((artist, index) => (
+                              <span key={artist.id}>
+                                {index > 0 ? ', ' : ''}
+                                <Link to={`/artists/${artist.id}`}>{artist.name}</Link>
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </span>
                       <span className="track-duration-row">
                         {Boolean(track.explicit) && (
                           <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
@@ -5791,6 +5806,18 @@ function ReleaseDetailPage() {
                 <Link to={`/artists/${release.artist_id}`} onClick={() => setOpenLyricsTrackId(null)}>
                   {release.artist_name}
                 </Link>
+                {(selectedLyricsTrack.featured_artists || []).length > 0 && (
+                  <span className="lyrics-viewer-featured-artists">
+                    feat. {(selectedLyricsTrack.featured_artists || []).map((artist, index) => (
+                      <span key={artist.id}>
+                        {index > 0 ? ', ' : ''}
+                        <Link to={`/artists/${artist.id}`} onClick={() => setOpenLyricsTrackId(null)}>
+                          {artist.name}
+                        </Link>
+                      </span>
+                    ))}
+                  </span>
+                )}
                 <span>{release.title}</span>
               </div>
               {selectedLyricsTrack.youtube_url && (
@@ -8065,7 +8092,7 @@ function AdminPage() {
     release_date: '',
     genre: '',
     description: '',
-    tracks: [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }],
+    tracks: [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '', featured_artist_ids: [], featured_artist_search: '' }],
   });
   const [genreOptions, setGenreOptions] = useState(MUSIC_GENRES);
   const [newGenreName, setNewGenreName] = useState('');
@@ -8194,7 +8221,7 @@ function AdminPage() {
 
   const importMusicBrainzRelease = async (release) => {
     const hasTrackDetails = releaseForm.tracks.some((track) => (
-      track.title || track.youtube_url || track.lyrics || track.translation
+      track.title || track.youtube_url || track.lyrics || track.translation || track.featured_artist_ids?.length
     ));
     if (hasTrackDetails && !window.confirm('Importar esta lista substituirá as faixas preenchidas no formulário. Deseja continuar?')) {
       return;
@@ -8212,6 +8239,8 @@ function AdminPage() {
         youtube_url: '',
         lyrics: '',
         translation: '',
+        featured_artist_ids: [],
+        featured_artist_search: '',
       }));
       const primaryType = release.type === 'EP' || release.type === 'Single' ? release.type : 'Album';
       setReleaseForm((current) => ({
@@ -8268,6 +8297,36 @@ function AdminPage() {
     setReleaseForm((prev) => ({
       ...prev,
       tracks: prev.tracks.map((track, trackIndex) => (trackIndex === index ? { ...track, [field]: value } : track)),
+    }));
+  };
+
+  const addTrackFeaturedArtist = (index, artist) => {
+    setReleaseForm((current) => ({
+      ...current,
+      tracks: current.tracks.map((track, trackIndex) => {
+        if (trackIndex !== index) return track;
+        const artistIds = new Set((track.featured_artist_ids || []).map(String));
+        artistIds.add(String(artist.id));
+        return {
+          ...track,
+          featured_artist_ids: [...artistIds],
+          featured_artist_search: '',
+        };
+      }),
+    }));
+  };
+
+  const removeTrackFeaturedArtist = (index, artistId) => {
+    setReleaseForm((current) => ({
+      ...current,
+      tracks: current.tracks.map((track, trackIndex) => (
+        trackIndex === index
+          ? {
+            ...track,
+            featured_artist_ids: (track.featured_artist_ids || []).filter((id) => String(id) !== String(artistId)),
+          }
+          : track
+      )),
     }));
   };
 
@@ -8404,7 +8463,7 @@ function AdminPage() {
   const addTrackRow = () => {
     setReleaseForm((prev) => ({
       ...prev,
-      tracks: [...prev.tracks, { title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }],
+      tracks: [...prev.tracks, { title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '', featured_artist_ids: [], featured_artist_search: '' }],
     }));
   };
 
@@ -8431,7 +8490,7 @@ function AdminPage() {
       release_date: '',
       genre: '',
       description: '',
-      tracks: [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }],
+      tracks: [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '', featured_artist_ids: [], featured_artist_search: '' }],
     });
   };
 
@@ -8440,7 +8499,7 @@ function AdminPage() {
     setAdminError('');
 
     const validTracks = releaseForm.tracks
-      .filter((track) => track.title || track.youtube_url || track.lyrics || track.translation)
+      .filter((track) => track.title || track.youtube_url || track.lyrics || track.translation || track.featured_artist_ids?.length)
       .map((track, index) => ({
         title: track.title || `Faixa ${index + 1}`,
         duration: track.duration || '',
@@ -8448,6 +8507,7 @@ function AdminPage() {
         youtube_url: track.youtube_url || '',
         lyrics: track.lyrics || '',
         translation: track.translation || '',
+        featured_artist_ids: (track.featured_artist_ids || []).map(Number),
       }));
 
     const payload = {
@@ -8594,7 +8654,9 @@ function AdminPage() {
       youtube_url: track.youtube_url || '',
       lyrics: track.lyrics || '',
       translation: track.translation || '',
-    })) || [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '' }];
+      featured_artist_ids: (track.featured_artist_ids || track.featured_artists?.map((artist) => artist.id) || []).map(String),
+      featured_artist_search: '',
+    })) || [{ title: '', duration: '3:00', explicit: false, youtube_url: '', lyrics: '', translation: '', featured_artist_ids: [], featured_artist_search: '' }];
 
     setReleaseForm({
       title: detail.data.release.title || '',
@@ -9090,7 +9152,18 @@ function AdminPage() {
               </div>
               <button type="button" className="secondary-btn compact-btn" onClick={addTrackRow}>+ Adicionar faixa</button>
             </div>
-            {releaseForm.tracks.map((track, index) => (
+            {releaseForm.tracks.map((track, index) => {
+              const searchQuery = (track.featured_artist_search || '').trim().toLocaleLowerCase();
+              const selectedArtistIds = new Set((track.featured_artist_ids || []).map(String));
+              const selectedArtists = artistList.filter((artist) => selectedArtistIds.has(String(artist.id)));
+              const matchingArtists = searchQuery
+                ? artistList.filter((artist) => (
+                  String(artist.id) !== String(releaseForm.artist_id)
+                  && !selectedArtistIds.has(String(artist.id))
+                  && artist.name.toLocaleLowerCase().includes(searchQuery)
+                )).slice(0, 8)
+                : [];
+              return (
               <div key={track.id ? `track-${track.id}` : `draft-${index}`} className="track-row track-editor-card glass-panel">
                 <div className="track-editor-card-heading">
                   <span className="track-editor-number">{String(index + 1).padStart(2, '0')}</span>
@@ -9115,8 +9188,51 @@ function AdminPage() {
                 </div>
 
                 <details className="track-editor-details">
-                  <summary>Letra, tradução e link do YouTube</summary>
+                  <summary>Feat, letra, tradução e link do YouTube</summary>
                   <div className="track-editor-extra">
+                    <fieldset className="track-featured-editor">
+                      <legend>Artistas convidados (feat.)</legend>
+                      <input
+                        type="search"
+                        value={track.featured_artist_search || ''}
+                        onChange={(event) => updateTrack(index, 'featured_artist_search', event.target.value)}
+                        placeholder="Buscar artista cadastrado"
+                        aria-label={`Buscar artista feat da faixa ${index + 1}`}
+                      />
+                      {matchingArtists.length > 0 && (
+                        <div className="track-featured-search-results" aria-label="Resultados da busca de artistas">
+                          {matchingArtists.map((artist) => (
+                            <button
+                              key={artist.id}
+                              type="button"
+                              className="track-featured-search-result"
+                              onClick={() => addTrackFeaturedArtist(index, artist)}
+                            >
+                              {artist.name}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {searchQuery && matchingArtists.length === 0 && (
+                        <small className="track-featured-empty">Nenhum outro artista cadastrado encontrado.</small>
+                      )}
+                      {selectedArtists.length > 0 && (
+                        <div className="track-featured-selected">
+                          {selectedArtists.map((artist) => (
+                            <button
+                              key={artist.id}
+                              type="button"
+                              className="track-featured-chip"
+                              onClick={() => removeTrackFeaturedArtist(index, artist.id)}
+                              aria-label={`Remover ${artist.name} dos feats da faixa`}
+                              title={`Remover ${artist.name}`}
+                            >
+                              {artist.name} <span aria-hidden="true">×</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </fieldset>
                     <input aria-label={`Link do YouTube da faixa ${index + 1}`} value={track.youtube_url} onChange={(e) => updateTrack(index, 'youtube_url', e.target.value)} placeholder="Link do YouTube" />
                     <div className="track-editor-lyrics-actions">
                       <label className="track-editor-language-select">
@@ -9208,7 +9324,8 @@ function AdminPage() {
                   </div>
                 </details>
               </div>
-            ))}
+              );
+            })}
           </div>
 
           <button type="submit" className="primary-btn" disabled={isReleaseCoverUploading}>{editingReleaseId ? 'Salvar alterações' : 'Criar lançamento'}</button>

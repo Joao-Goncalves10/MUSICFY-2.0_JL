@@ -192,6 +192,76 @@ const saveReleaseArtists = async (releaseId, primaryArtistId, requestedArtistIds
   }
 };
 
+const attachTrackFeaturedArtists = async (tracks) => {
+  if (!Array.isArray(tracks) || !tracks.length) return tracks || [];
+  const trackIds = [...new Set(tracks.map((track) => Number(track.id)).filter(Number.isSafeInteger))];
+  if (!trackIds.length) return tracks;
+
+  const placeholders = trackIds.map(() => '?').join(', ');
+  const rows = await allDb(`
+    SELECT tfa.track_id, tfa.sort_order, a.id, a.name, a.image_url
+    FROM track_featured_artists tfa
+    JOIN artists a ON a.id = tfa.artist_id
+    WHERE tfa.track_id IN (${placeholders})
+    ORDER BY tfa.track_id ASC, tfa.sort_order ASC, a.name ASC
+  `, trackIds);
+
+  const artistsByTrack = new Map();
+  for (const row of rows) {
+    const artistList = artistsByTrack.get(Number(row.track_id)) || [];
+    artistList.push({ id: row.id, name: row.name, image_url: row.image_url });
+    artistsByTrack.set(Number(row.track_id), artistList);
+  }
+
+  return tracks.map((track) => {
+    const featuredArtists = artistsByTrack.get(Number(track.id)) || [];
+    return {
+      ...track,
+      featured_artists: featuredArtists,
+      featured_artist_ids: featuredArtists.map((artist) => artist.id),
+    };
+  });
+};
+
+const validateTrackFeaturedArtists = async (tracks, primaryArtistId) => {
+  for (const track of tracks) {
+    if (!track || typeof track !== 'object' || Array.isArray(track)) {
+      return 'Os dados de uma das faixas são inválidos.';
+    }
+
+    const featuredArtistIds = track.featured_artist_ids ?? [];
+    if (!Array.isArray(featuredArtistIds)) {
+      return 'Os feats de cada faixa devem ser enviados como uma lista de artistas.';
+    }
+
+    for (const value of featuredArtistIds) {
+      const artistId = Number(value);
+      if (!Number.isSafeInteger(artistId) || artistId < 1) {
+        return 'Selecione apenas artistas válidos como feats da faixa.';
+      }
+      if (artistId === Number(primaryArtistId)) continue;
+      if (!await getDb('SELECT id FROM artists WHERE id = ?', [artistId])) {
+        return 'Um dos artistas selecionados como feat não existe no catálogo.';
+      }
+    }
+  }
+  return null;
+};
+
+const saveTrackFeaturedArtists = async (trackId, primaryArtistId, requestedArtistIds = []) => {
+  await runDb('DELETE FROM track_featured_artists WHERE track_id = ?', [trackId]);
+  const uniqueIds = [...new Set(requestedArtistIds
+    .map(Number)
+    .filter((artistId) => Number.isSafeInteger(artistId) && artistId > 0 && artistId !== Number(primaryArtistId)))];
+
+  for (const [index, artistId] of uniqueIds.entries()) {
+    await runDb(
+      'INSERT INTO track_featured_artists (track_id, artist_id, sort_order) VALUES (?, ?, ?)',
+      [trackId, artistId, index]
+    );
+  }
+};
+
 const createNotificationOnConnection = async (connection, userId, type, message, linkUrl, actorUserId = null, playlistCollaboratorId = null) => {
   const [result] = await connection.execute(
     'INSERT INTO notifications (user_id, type, actor_user_id, message, link_url, playlist_collaborator_id) VALUES (?, ?, ?, ?, ?, ?)',
@@ -1808,7 +1878,8 @@ app.get('/api/releases/:id', async (req, res) => {
       trackIds
     );
   }
-  const enrichedTracks = tracks.map((track) => ({
+  const tracksWithFeaturedArtists = await attachTrackFeaturedArtists(tracks);
+  const enrichedTracks = tracksWithFeaturedArtists.map((track) => ({
     ...track,
     texts: trackTexts.filter((text) => text.track_id === track.id),
     links: trackLinks.filter((link) => link.track_id === track.id),
@@ -1871,6 +1942,7 @@ app.post('/api/releases', requireAuth, requireAdmin, async (req, res) => {
   if (!title || !release_type || !release_date) {
     return res.status(400).json({ error: 'Título, tipo e data de lançamento são obrigatórios.' });
   }
+  if (!Array.isArray(tracks)) return res.status(400).json({ error: 'Tracks must be an array.' });
   if (!isValidImageUrl(cover_url)) {
     return res.status(400).json({ error: 'Use uma URL de capa com até 512 caracteres ou carregue um arquivo de imagem.' });
   }
@@ -1912,6 +1984,8 @@ app.post('/api/releases', requireAuth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Selecione apenas artistas válidos como feats.' });
     }
   }
+  const trackFeaturedArtistsError = await validateTrackFeaturedArtists(tracks, resolvedArtistId);
+  if (trackFeaturedArtistsError) return res.status(400).json({ error: trackFeaturedArtistsError });
 
   const isFuture = isFutureReleaseDate(release_date);
   const release = await runDb(
@@ -1925,6 +1999,7 @@ app.post('/api/releases', requireAuth, requireAdmin, async (req, res) => {
       `INSERT INTO tracks (release_id, title, duration, explicit, youtube_url, lyrics, translation, track_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [release.id, track.title || `Faixa ${index + 1}`, track.duration || null, track.explicit ? 1 : 0, track.youtube_url || '', track.lyrics || '', track.translation || '', index + 1]
     );
+    await saveTrackFeaturedArtists(createdTrack.id, resolvedArtistId, track.featured_artist_ids || []);
     await saveLegacyTrackContent(createdTrack.id, track);
   }
 
@@ -2010,6 +2085,8 @@ app.put('/api/releases/:id', requireAuth, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'Selecione apenas artistas válidos como feats.' });
     }
   }
+  const trackFeaturedArtistsError = await validateTrackFeaturedArtists(tracks, resolvedArtistId);
+  if (trackFeaturedArtistsError) return res.status(400).json({ error: trackFeaturedArtistsError });
 
   const isFuture = isFutureReleaseDate(release_date || existingRelease.release_date);
   await runDb(
@@ -2033,6 +2110,7 @@ app.put('/api/releases/:id', requireAuth, requireAdmin, async (req, res) => {
       );
       trackId = createdTrack.id;
     }
+    await saveTrackFeaturedArtists(trackId, resolvedArtistId, track.featured_artist_ids || []);
     await runDb('DELETE FROM track_links WHERE track_id = ? AND platform = ?', [trackId, 'YouTube']);
     await runDb(
       `DELETE FROM track_texts WHERE track_id = ? AND language_code = 'und'`,
