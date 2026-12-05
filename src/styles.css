@@ -3058,21 +3058,17 @@ select option:checked {
   font-size: 0.78rem;
 }
 
-.track-artist-credit {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 0.76rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.track-title-featured-credit {
+  font-weight: inherit;
 }
 
-.track-artist-credit a,
+.track-title-featured-link,
 .lyrics-viewer-featured-artists a {
   color: inherit;
   text-decoration: none;
 }
 
-.track-artist-credit a:hover,
+.track-title-featured-link:hover,
 .lyrics-viewer-featured-artists a:hover {
   text-decoration: underline;
   text-underline-offset: 2px;

@@ -95,6 +95,52 @@ const getReleaseFallbackImage = (release) => (
 
 const getArtistAccentColor = (artist) => artist?.accent_color || '#31b6c5';
 
+const renderTrackTitle = (track) => {
+  const title = String(track?.title || '');
+  const featuredArtists = track?.featured_artists || [];
+  if (!featuredArtists.length) return title;
+
+  const featMatch = title.match(/(\(\s*(?:feat\.?|ft\.?|featuring)\s+)([^)]*)(\))/i);
+  const artistPattern = featuredArtists
+    .map((artist) => artist.name)
+    .filter(Boolean)
+    .sort((first, second) => second.length - first.length)
+    .map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+
+  if (!featMatch || !artistPattern.length) {
+    if (/\b(?:feat\.?|ft\.?|featuring)\b/i.test(title)) return title;
+    return (
+      <>
+        {title} <span className="track-title-featured-credit">(feat. {featuredArtists.map((artist, index) => (
+          <span key={artist.id}>
+            {index > 0 ? ', ' : ''}
+            <Link to={`/artists/${artist.id}`} className="track-title-featured-link">{artist.name}</Link>
+          </span>
+        ))})</span>
+      </>
+    );
+  }
+
+  const artistMatcher = new RegExp(`(${artistPattern.join('|')})`, 'gi');
+  const featParts = featMatch[2].split(artistMatcher);
+  const linkedFeat = featParts.map((part, index) => {
+    const artist = featuredArtists.find((item) => item.name.toLocaleLowerCase() === part.toLocaleLowerCase());
+    return artist
+      ? <Link key={`${artist.id}-${index}`} to={`/artists/${artist.id}`} className="track-title-featured-link">{part}</Link>
+      : part;
+  });
+
+  return (
+    <>
+      {title.slice(0, featMatch.index)}
+      {featMatch[1]}
+      <span className="track-title-featured-credit">{linkedFeat}</span>
+      {featMatch[3]}
+      {title.slice(featMatch.index + featMatch[0].length)}
+    </>
+  );
+};
+
 const accentPalette = [
   // Vermelhos & Rosas
   ['Salmão', '#fda4af'], ['Coral', '#fb7185'], ['Rosa claro', '#f472b6'],
@@ -5618,28 +5664,13 @@ function ReleaseDetailPage() {
             const isAddingToPlaylist = pendingPlaylistTrackIds.has(Number(track.id));
             const trackRatingCount = Number(track.track_rating_count || 0);
             const trackRatingAverage = trackRatingCount ? Number(track.track_rating_avg || 0) : null;
-            const featuredArtists = track.featured_artists || [];
             return (
               <div key={track.id} className={`track-item glass-panel ${isLyricsOpen ? 'is-open' : ''}`}>
                 <div className="track-row-main">
                   <span className="track-number">{track.track_number}</span>
                   <div className="track-main">
                     <div className="track-text-block">
-                      <strong>{track.title}</strong>
-                      <span className="track-artist-credit">
-                        <Link to={`/artists/${release.artist_id}`}>{release.artist_name}</Link>
-                        {featuredArtists.length > 0 && (
-                          <span>
-                            {' feat. '}
-                            {featuredArtists.map((artist, index) => (
-                              <span key={artist.id}>
-                                {index > 0 ? ', ' : ''}
-                                <Link to={`/artists/${artist.id}`}>{artist.name}</Link>
-                              </span>
-                            ))}
-                          </span>
-                        )}
-                      </span>
+                      <strong>{renderTrackTitle(track)}</strong>
                       <span className="track-duration-row">
                         {Boolean(track.explicit) && (
                           <span className="explicit-tag" aria-label="Conteúdo explícito" title="Conteúdo explícito">
