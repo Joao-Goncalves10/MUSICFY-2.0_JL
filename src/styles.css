@@ -3260,7 +3260,7 @@ select option:checked {
   justify-content: flex-start;
 }
 
-.track-item span {
+.track-item .track-number {
   /* background: rgba(142, 163, 255, 0.18); */
   width: 30px;
   height: 30px;
